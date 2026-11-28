@@ -98,7 +98,11 @@ class URLValidator:
         return bool(self.SCHEME_RE.match(url))
 
     def normalize(self, url):
-        return url.rstrip("/").lower()
+        parsed = urllib.parse.urlparse(url.rstrip("/"))
+        return urllib.parse.urlunparse(parsed._replace(
+            scheme=parsed.scheme.lower(),
+            netloc=parsed.netloc.lower(),
+        ))
 
     def extract_domain(self, url):
         try:
