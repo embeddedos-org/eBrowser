@@ -52,6 +52,18 @@ describe('parseURL', () => {
     expect(parseURL('not a url')).toBeNull();
     expect(parseURL('')).toBeNull();
   });
+
+  it('sets tld to the top-level domain, not the registrable domain', () => {
+    const parsed = parseURL('https://docs.example.com/');
+    expect(parsed?.tld).toBe('com');
+    expect(parsed?.domain).toBe('example.com');
+  });
+
+  it('distinguishes tld from domain on a two-part hostname', () => {
+    const parsed = parseURL('https://example.com/');
+    expect(parsed?.tld).toBe('com');
+    expect(parsed?.domain).toBe('example.com');
+  });
 });
 
 describe('formatDisplayUrl', () => {
