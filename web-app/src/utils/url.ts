@@ -29,7 +29,7 @@ export function parseURL(input: string): ParsedURL | null {
     const isSecure = url.protocol === 'https:' || isInternal;
     const hostname = url.hostname;
     const parts = hostname.split('.');
-    const tld = parts.length >= 2 ? parts.slice(-2).join('.') : hostname;
+    const tld = parts.length >= 2 ? parts[parts.length - 1] : hostname;
     const domain = parts.length >= 2 ? parts.slice(-2).join('.') : hostname;
 
     return {
