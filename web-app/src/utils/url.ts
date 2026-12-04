@@ -201,9 +201,20 @@ export function isBlockedDomain(hostname: string, blocklist: string[]): boolean 
   });
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
+};
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&(?:amp|lt|gt|quot|apos);/gi, m => HTML_ENTITIES[m.toLowerCase()])
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
 export function extractPageTitle(html: string): string {
   const match = html.match(/<title[^>]*>([^<]*)<\/title>/i);
-  return match ? match[1].trim() : '';
+  return match ? decodeHtmlEntities(match[1].trim()) : '';
 }
 
 export function isValidURL(url: string): boolean {
