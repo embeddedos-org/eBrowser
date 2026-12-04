@@ -222,7 +222,18 @@ bool eb_cache_remove(eb_lru_cache_t *c, const char *key) {
             c->current_bytes -= c->entries[i].value_size;
             free(c->entries[i].value);
             for (int j = i; j < c->count-1; j++) c->entries[j] = c->entries[j+1];
-            c->count--; return true;
+            c->count--;
+            /* The nodes after slot i each moved down one slot, so every list
+             * link that pointed at one of them must move down too. */
+            eb_lru_node_t *gap = &c->entries[i];
+            if (c->head && c->head > gap) c->head--;
+            if (c->tail && c->tail > gap) c->tail--;
+            for (int j = 0; j < c->count; j++) {
+                eb_lru_node_t *n = &c->entries[j];
+                if (n->prev && n->prev > gap) n->prev--;
+                if (n->next && n->next > gap) n->next--;
+            }
+            return true;
         }
     }
     return false;

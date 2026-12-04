@@ -89,6 +89,96 @@ TEST(test_put_evicts_to_make_room) {
     eb_cache_destroy(&c);
 }
 
+/* Regression: eb_cache_remove() closes the gap in entries[] by moving the
+ * later nodes down one slot, but the LRU list still pointed at their old
+ * addresses. After the first eviction the list no longer matched the array,
+ * so later evictions dropped the wrong entry and puts could be refused. */
+TEST(test_eviction_order_survives_earlier_evictions) {
+    eb_lru_cache_t c;
+    eb_cache_init(&c, 3, 0);
+    ASSERT(eb_cache_put(&c, "a", "1", 2, 0));
+    ASSERT(eb_cache_put(&c, "b", "2", 2, 0));
+    ASSERT(eb_cache_put(&c, "c", "3", 2, 0));
+    ASSERT(eb_cache_get(&c, "a", NULL) != NULL);   /* LRU order now b, c, a */
+    ASSERT(eb_cache_put(&c, "d", "4", 2, 0));      /* evicts b */
+    ASSERT(eb_cache_get(&c, "b", NULL) == NULL);
+    ASSERT(eb_cache_put(&c, "e", "5", 2, 0));      /* evicts c */
+    ASSERT(eb_cache_get(&c, "c", NULL) == NULL);
+    ASSERT(eb_cache_put(&c, "f", "6", 2, 0));      /* evicts a */
+    ASSERT(eb_cache_get(&c, "a", NULL) == NULL);
+    ASSERT(c.count == 3);
+    ASSERT(eb_cache_get(&c, "d", NULL) != NULL);
+    ASSERT(eb_cache_get(&c, "e", NULL) != NULL);
+    ASSERT(eb_cache_get(&c, "f", NULL) != NULL);
+    eb_cache_destroy(&c);
+}
+
+/* Removing from the middle must leave a list that walks every entry once,
+ * head to tail, in most-recently-used order. */
+TEST(test_remove_keeps_list_consistent) {
+    eb_lru_cache_t c;
+    eb_cache_init(&c, 8, 0);
+    const char *keys[] = { "k0", "k1", "k2", "k3", "k4" };
+    for (int i = 0; i < 5; i++) ASSERT(eb_cache_put(&c, keys[i], "v", 2, 0));
+    ASSERT(eb_cache_remove(&c, "k1"));
+    ASSERT(eb_cache_remove(&c, "k3"));
+    const char *want[] = { "k4", "k2", "k0" };
+    int n = 0;
+    for (eb_lru_node_t *it = c.head; it && n < 8; it = it->next, n++) {
+        ASSERT(n < 3);
+        ASSERT(it >= c.entries && it < c.entries + c.count);
+        ASSERT(strcmp(it->key, want[n]) == 0);
+    }
+    ASSERT(n == 3);
+    ASSERT(c.tail != NULL && strcmp(c.tail->key, "k0") == 0);
+    eb_cache_destroy(&c);
+}
+
+/* Random put/get/remove sequences, checked against a plain array kept in
+ * most-recently-used order. Many seeds, so the result does not hang on one
+ * lucky ordering. */
+static unsigned s_rng;
+static unsigned rnd(void) { s_rng = s_rng * 1103515245u + 12345u; return (s_rng >> 16) & 0x7fff; }
+
+TEST(test_random_sequences_match_reference_lru) {
+    enum { CAP = 5, KEYS = 9, OPS = 400, SEEDS = 200 };
+    static eb_lru_cache_t c;
+    for (unsigned seed = 1; seed <= SEEDS; seed++) {
+        s_rng = seed;
+        int model[CAP]; int mn = 0;   /* model[0] is most recently used */
+        eb_cache_init(&c, CAP, 0);
+        for (int op = 0; op < OPS; op++) {
+            int k = (int)(rnd() % KEYS);
+            char key[8]; snprintf(key, sizeof(key), "k%d", k);
+            int at = -1;
+            for (int i = 0; i < mn; i++) if (model[i] == k) at = i;
+            unsigned what = rnd() % 3;
+            if (what == 0) {                       /* put */
+                ASSERT(eb_cache_put(&c, key, "v", 2, 0));
+                if (at >= 0) { for (int i = at; i > 0; i--) model[i] = model[i-1]; }
+                else { if (mn == CAP) mn--; for (int i = mn; i > 0; i--) model[i] = model[i-1]; mn++; }
+                model[0] = k;
+            } else if (what == 1) {                /* get */
+                void *v = eb_cache_get(&c, key, NULL);
+                ASSERT((v != NULL) == (at >= 0));
+                if (at >= 0) { for (int i = at; i > 0; i--) model[i] = model[i-1]; model[0] = k; }
+            } else {                               /* remove */
+                ASSERT(eb_cache_remove(&c, key) == (at >= 0));
+                if (at >= 0) { for (int i = at; i < mn - 1; i++) model[i] = model[i+1]; mn--; }
+            }
+            ASSERT(c.count == mn);
+            int n = 0;
+            for (eb_lru_node_t *it = c.head; it && n <= CAP; it = it->next, n++) {
+                char want[8]; snprintf(want, sizeof(want), "k%d", model[n < mn ? n : 0]);
+                ASSERT(n < mn);
+                ASSERT(strcmp(it->key, want) == 0);
+            }
+            ASSERT(n == mn);
+        }
+        eb_cache_destroy(&c);
+    }
+}
+
 int main(void) {
     printf("=== Performance LRU Cache Tests ===\n");
     RUN(test_get_null_cache_does_not_crash);
@@ -97,6 +187,9 @@ int main(void) {
     RUN(test_put_into_zero_entry_cache_is_refused);
     RUN(test_put_get_remove_roundtrip);
     RUN(test_put_evicts_to_make_room);
+    RUN(test_eviction_order_survives_earlier_evictions);
+    RUN(test_remove_keeps_list_consistent);
+    RUN(test_random_sequences_match_reference_lru);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
