@@ -236,6 +236,20 @@ describe('getReadableFileSize', () => {
     expect(getReadableFileSize(1536)).toBe('1.5 KB');
     expect(getReadableFileSize(5 * 1024 * 1024)).toBe('5 MB');
   });
+
+  it('returns 0 B for negative, NaN or Infinity input', () => {
+    expect(getReadableFileSize(-1)).toBe('0 B');
+    expect(getReadableFileSize(-1024)).toBe('0 B');
+    expect(getReadableFileSize(NaN)).toBe('0 B');
+    expect(getReadableFileSize(Infinity)).toBe('0 B');
+    expect(getReadableFileSize(-Infinity)).toBe('0 B');
+  });
+
+  it('clamps to TB for values beyond the unit table', () => {
+    const petabyte = Math.pow(1024, 5);
+    const result = getReadableFileSize(petabyte);
+    expect(result).toBe('1024 TB');
+  });
 });
 
 describe('formatURL', () => {
