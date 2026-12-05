@@ -16,7 +16,7 @@ export default function DownloadsPage() {
 
   const handleClearCompleted = async () => {
     await downloadDB.clearCompleted();
-    setDownloads(d => d.filter(item => item.status === 'downloading' || item.status === 'pending'));
+    setDownloads(d => d.filter(item => item.status === 'downloading' || item.status === 'pending' || item.status === 'paused'));
   };
 
   const StatusIcon = ({ status }: { status: DownloadItem['status'] }) => {
