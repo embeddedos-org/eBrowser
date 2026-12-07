@@ -133,6 +133,13 @@ describe('moving, duplicating and pinning', () => {
     expect(store().tabs[1].id).not.toBe(a.id);
   });
 
+  it('copies the zoom level when duplicating a tab', () => {
+    const a = store().tabs[0];
+    store().updateTab(a.id, { zoom: 150 });
+    store().duplicateTab(a.id);
+    expect(store().tabs[1].zoom).toBe(150);
+  });
+
   it('toggles pin and mute', () => {
     const a = store().tabs[0];
     store().pinTab(a.id);
