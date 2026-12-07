@@ -373,7 +373,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       duplicateTab: (id) => set(state => {
         const tab = state.tabs.find(t => t.id === id);
         if (!tab) return;
-        const newTab = { ...createTab(tab.url, tab.isIncognito), title: tab.title, favicon: tab.favicon };
+        const newTab = { ...createTab(tab.url, tab.isIncognito), title: tab.title, favicon: tab.favicon, zoom: tab.zoom };
         const idx = state.tabs.findIndex(t => t.id === id);
         state.tabs.splice(idx + 1, 0, newTab);
         state.activeTabId = newTab.id;
