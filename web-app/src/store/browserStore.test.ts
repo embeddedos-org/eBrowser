@@ -189,6 +189,11 @@ describe('search URL', () => {
     store().updateSettings({ searchEngine: 'custom', customSearchUrl: 'https://search.test/?q=' });
     expect(store().getSearchUrl('x')).toBe('https://search.test/?q=x');
   });
+
+  it('replaces %s in a custom search URL instead of appending', () => {
+    store().updateSettings({ searchEngine: 'custom', customSearchUrl: 'https://search.test/find?query=%s&lang=en' });
+    expect(store().getSearchUrl('hello world')).toBe('https://search.test/find?query=hello%20world&lang=en');
+  });
 });
 
 describe('persistence', () => {
