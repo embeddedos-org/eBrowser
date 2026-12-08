@@ -22,15 +22,21 @@ export interface ParsedURL {
 
 const INTERNAL_SCHEMES = new Set(['about:', 'chrome:', 'ebrowser:', 'data:', 'blob:', 'javascript:']);
 
+/** Dotted-quad IPv4 literal, as URL.hostname normalises it. */
+const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
 export function parseURL(input: string): ParsedURL | null {
   try {
     const url = new URL(input);
     const isInternal = INTERNAL_SCHEMES.has(url.protocol) || input.startsWith('about:');
     const isSecure = url.protocol === 'https:' || isInternal;
     const hostname = url.hostname;
-    const parts = hostname.split('.');
-    const tld = parts.length >= 2 ? parts[parts.length - 1] : hostname;
-    const domain = parts.length >= 2 ? parts.slice(-2).join('.') : hostname;
+    // An IP literal has no TLD, and a trailing DNS root dot ("example.com.")
+    // is a separator, not a label - neither yields a usable last label.
+    const isIpLiteral = hostname.startsWith('[') || IPV4_RE.test(hostname);
+    const parts = hostname.replace(/\.$/, '').split('.');
+    const tld = isIpLiteral ? undefined : parts.length >= 2 ? parts[parts.length - 1] : hostname;
+    const domain = isIpLiteral ? hostname : parts.length >= 2 ? parts.slice(-2).join('.') : hostname;
 
     return {
       href: url.href,
