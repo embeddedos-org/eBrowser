@@ -52,6 +52,36 @@ describe('parseURL', () => {
     expect(parseURL('not a url')).toBeNull();
     expect(parseURL('')).toBeNull();
   });
+
+  it('sets tld to the top-level domain, not the registrable domain', () => {
+    const parsed = parseURL('https://docs.example.com/');
+    expect(parsed?.tld).toBe('com');
+    expect(parsed?.domain).toBe('example.com');
+  });
+
+  it('reports no tld for an IPv4 literal, and keeps the literal as the domain', () => {
+    const parsed = parseURL('http://192.168.1.1/');
+    expect(parsed?.tld).toBeUndefined();
+    expect(parsed?.domain).toBe('192.168.1.1');
+  });
+
+  it('reports no tld for an IPv6 literal', () => {
+    const parsed = parseURL('http://[::1]/');
+    expect(parsed?.tld).toBeUndefined();
+  });
+
+  it('ignores a trailing DNS root dot when taking the tld', () => {
+    const parsed = parseURL('https://example.com./');
+    expect(parsed?.hostname).toBe('example.com.');
+    expect(parsed?.tld).toBe('com');
+    expect(parsed?.domain).toBe('example.com');
+  });
+
+  it('distinguishes tld from domain on a two-part hostname', () => {
+    const parsed = parseURL('https://example.com/');
+    expect(parsed?.tld).toBe('com');
+    expect(parsed?.domain).toBe('example.com');
+  });
 });
 
 describe('formatDisplayUrl', () => {
