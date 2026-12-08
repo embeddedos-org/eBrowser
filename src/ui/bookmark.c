@@ -280,15 +280,44 @@ int eb_bm_load(eb_bookmark_mgr_t *bm, const char *path) {
     return n;
 }
 
+/* An item sits at the top level of the export when its parent_id names no
+ * folder in the manager: 0 for the root folders, or a folder that has
+ * since been removed. */
+static bool bm_export_is_top(const eb_bookmark_mgr_t *bm, int i) {
+    int pid = bm->items[i].parent_id;
+    for (int j = 0; j < bm->count; j++)
+        if (j != i && bm->items[j].id == pid && bm->items[j].type == EB_BM_FOLDER) return false;
+    return true;
+}
+
+/* Write item i and, for a folder, its children inside the folder's own
+ * <DL><p> ... </DL><p> list. done[] marks written items, so each item is
+ * written once even when parent_ids form a loop. */
+static void bm_export_item(FILE *f, const eb_bookmark_mgr_t *bm, int i, bool *done, int depth) {
+    const eb_bookmark_t *b = &bm->items[i];
+    done[i] = true;
+    if (b->type == EB_BM_BOOKMARK) {
+        fprintf(f, "%*s<DT><A HREF=\"%s\">%s</A>\n", depth * 4, "", b->url, b->title);
+    } else if (b->type == EB_BM_FOLDER) {
+        fprintf(f, "%*s<DT><H3>%s</H3>\n%*s<DL><p>\n", depth * 4, "", b->title, depth * 4, "");
+        for (int j = 0; j < bm->count; j++)
+            if (!done[j] && bm->items[j].parent_id == b->id) bm_export_item(f, bm, j, done, depth + 1);
+        fprintf(f, "%*s</DL><p>\n", depth * 4, "");
+    }
+}
+
 int eb_bm_export_html(const eb_bookmark_mgr_t *bm, const char *path) {
     if (!bm || !path) return -1;
     FILE *f = fopen(path, "w"); if (!f) return -1;
     fprintf(f, "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>eBrowser Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n");
-    for (int i = 0; i < bm->count; i++) {
-        const eb_bookmark_t *b = &bm->items[i];
-        if (b->type == EB_BM_FOLDER) fprintf(f, "<DT><H3>%s</H3>\n<DL><p>\n", b->title);
-        else if (b->type == EB_BM_BOOKMARK) fprintf(f, "<DT><A HREF=\"%s\">%s</A>\n", b->url, b->title);
-    }
+    /* Each folder's children go inside that folder's list, and every list
+     * is closed, so a reader of the file sees the same tree as the manager. */
+    bool done[EB_BM_MAX_ITEMS] = {false};
+    for (int i = 0; i < bm->count; i++)
+        if (!done[i] && bm_export_is_top(bm, i)) bm_export_item(f, bm, i, done, 1);
+    /* Items on a parent_id loop have no path to the top; write them there. */
+    for (int i = 0; i < bm->count; i++)
+        if (!done[i]) bm_export_item(f, bm, i, done, 1);
     fprintf(f, "</DL><p>\n"); fclose(f); return bm->count;
 }
 

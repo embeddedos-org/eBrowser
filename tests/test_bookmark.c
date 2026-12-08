@@ -415,6 +415,81 @@ TEST(test_load_restores_from_backup) {
     eb_bm_destroy(&bm);
 }
 
+/* The HTML export is the Netscape bookmark file other browsers import:
+ * each folder's children go inside that folder's <DL><p> list and every
+ * list is closed, so the file has the manager's tree. An item whose
+ * folder was removed is written at the top level, not dropped. */
+TEST(test_export_html_nests_folders) {
+    static eb_bookmark_mgr_t bm;
+    const char *path = "test_bookmark_export.html";
+    eb_bm_init(&bm);                                     /* 1 Bookmarks Bar, 2 Other Bookmarks */
+    eb_bm_add(&bm, "A", "https://a.example/", 1);
+    eb_bm_add(&bm, "B", "https://b.example/", 2);
+    int sub = eb_bm_add_folder(&bm, "Sub", 1);
+    eb_bm_add(&bm, "C", "https://c.example/", sub);
+    int gone = eb_bm_add_folder(&bm, "Gone", 0);
+    eb_bm_add(&bm, "D", "https://d.example/", gone);
+    ASSERT(eb_bm_remove(&bm, gone));
+    ASSERT(eb_bm_export_html(&bm, path) == bm.count);
+    const char *expected =
+        "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n"
+        "<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n"
+        "<TITLE>eBrowser Bookmarks</TITLE>\n"
+        "<H1>Bookmarks</H1>\n"
+        "<DL><p>\n"
+        "    <DT><H3>Bookmarks Bar</H3>\n"
+        "    <DL><p>\n"
+        "        <DT><A HREF=\"https://a.example/\">A</A>\n"
+        "        <DT><H3>Sub</H3>\n"
+        "        <DL><p>\n"
+        "            <DT><A HREF=\"https://c.example/\">C</A>\n"
+        "        </DL><p>\n"
+        "    </DL><p>\n"
+        "    <DT><H3>Other Bookmarks</H3>\n"
+        "    <DL><p>\n"
+        "        <DT><A HREF=\"https://b.example/\">B</A>\n"
+        "    </DL><p>\n"
+        "    <DT><A HREF=\"https://d.example/\">D</A>\n"
+        "</DL><p>\n";
+    bool same = file_equals(path, expected);
+    if (!same) {
+        FILE *f = fopen(path, "r");
+        char line[256];
+        printf("\n    exported file:\n");
+        while (f && fgets(line, sizeof(line), f)) printf("    | %s", line);
+        if (f) fclose(f);
+    }
+    remove(path);
+    ASSERT(same);
+    eb_bm_destroy(&bm);
+}
+
+/* A parent_id loop (a folder moved under its own child) must not recurse
+ * forever, and both folders are still written once. */
+TEST(test_export_html_parent_loop) {
+    static eb_bookmark_mgr_t bm;
+    const char *path = "test_bookmark_export_loop.html";
+    eb_bm_init(&bm);
+    int x = eb_bm_add_folder(&bm, "X", 1);
+    int y = eb_bm_add_folder(&bm, "Y", x);
+    ASSERT(eb_bm_move(&bm, x, y, 0));                    /* X -> Y -> X */
+    ASSERT(eb_bm_export_html(&bm, path) == bm.count);
+    FILE *f = fopen(path, "r");
+    ASSERT(f != NULL);
+    char buf[4096];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    remove(path);
+    int opens = 0, closes = 0;
+    for (const char *p = buf; (p = strstr(p, "<DL><p>")) != NULL; p++) opens++;
+    for (const char *p = buf; (p = strstr(p, "</DL><p>")) != NULL; p++) closes++;
+    ASSERT(opens == closes);
+    ASSERT(strstr(buf, "<H3>X</H3>") != NULL);
+    ASSERT(strstr(buf, "<H3>Y</H3>") != NULL);
+    eb_bm_destroy(&bm);
+}
+
 int main(void) {
     printf("=== Bookmark Tests ===\n");
     RUN(test_init); RUN(test_add_bookmark); RUN(test_add_folder);
@@ -426,6 +501,7 @@ int main(void) {
     RUN(test_load_duplicate_blank_record); RUN(test_load_bad_header);
     RUN(test_load_rejects_out_of_range_id); RUN(test_save_atomic_with_backup);
     RUN(test_load_restores_from_backup); RUN(test_load_over_capacity);
+    RUN(test_export_html_nests_folders); RUN(test_export_html_parent_loop);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
