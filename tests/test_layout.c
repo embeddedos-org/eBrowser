@@ -250,6 +250,72 @@ TEST(test_layout_small_viewport) {
     eb_dom_destroy(dom);
 }
 
+static eb_layout_box_t *find_box(eb_layout_context_t *ctx, const char *tag, int nth) {
+    for (int i = 0; i < ctx->box_count; i++) {
+        eb_layout_box_t *b = &ctx->boxes[i];
+        if (b->node && b->node->type == EB_NODE_ELEMENT && strcmp(b->node->tag, tag) == 0 && nth-- == 0)
+            return b;
+    }
+    return NULL;
+}
+
+/* A table cell's padding belongs in its row's height once, not twice. The
+ * cell box is laid out as its content box (x/y/width already step inside the
+ * padding), so the row is content + padding-top + padding-bottom tall and
+ * the cell's content ends padding-bottom above the row's bottom edge. */
+TEST(test_table_cell_padding_counted_once) {
+    const int pads[] = { 0, 1, 4, 10, 25 };
+    for (unsigned k = 0; k < sizeof(pads) / sizeof(pads[0]); k++) {
+        char html[256];
+        snprintf(html, sizeof(html),
+                 "<table><tr><td style=\"padding:%dpx\">Cell</td></tr></table>", pads[k]);
+        eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+        ASSERT(dom != NULL);
+        eb_stylesheet_t ss;
+        eb_css_init_stylesheet(&ss);
+        eb_layout_context_t ctx;
+        eb_layout_init(&ctx, 800, 480);
+        eb_layout_box_t *root = eb_layout_build(&ctx, dom, &ss);
+        ASSERT(root != NULL);
+        eb_layout_compute(&ctx, root);
+        eb_layout_box_t *table = find_box(&ctx, "table", 0);
+        eb_layout_box_t *tr = find_box(&ctx, "tr", 0);
+        eb_layout_box_t *td = find_box(&ctx, "td", 0);
+        ASSERT(table && tr && td);
+        int p = pads[k];
+        ASSERT(td->style.padding.top == p && td->style.padding.bottom == p);
+        ASSERT(td->y == tr->y + p);
+        ASSERT(tr->height == td->style.font_size + 4 + 2 * p);
+        ASSERT(td->y + td->height + p == tr->y + tr->height);
+        ASSERT(table->height == tr->height + table->style.padding.top + table->style.padding.bottom);
+        eb_dom_destroy(dom);
+    }
+}
+
+/* Cells in one row with different padding: the row is as tall as the
+ * tallest padded cell, and the next row starts right below it. */
+TEST(test_table_row_height_uses_tallest_padded_cell) {
+    const char *html =
+        "<table><tr><td style=\"padding:2px\">a</td><td style=\"padding:12px\">b</td></tr>"
+        "<tr><td style=\"padding:0px\">c</td></tr></table>";
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    ASSERT(dom != NULL);
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_layout_context_t ctx;
+    eb_layout_init(&ctx, 800, 480);
+    eb_layout_box_t *root = eb_layout_build(&ctx, dom, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *tr0 = find_box(&ctx, "tr", 0);
+    eb_layout_box_t *tr1 = find_box(&ctx, "tr", 1);
+    eb_layout_box_t *b = find_box(&ctx, "td", 1);
+    ASSERT(tr0 && tr1 && b);
+    ASSERT(tr0->height == b->style.font_size + 4 + 24);
+    ASSERT(tr1->y == tr0->y + tr0->height);
+    eb_dom_destroy(dom);
+}
+
 int main(void) {
     printf("=== Layout Engine Tests ===\n");
     RUN(test_layout_init_800x480);
@@ -270,6 +336,8 @@ int main(void) {
     RUN(test_layout_blog_post);
     RUN(test_layout_with_css);
     RUN(test_layout_small_viewport);
+    RUN(test_table_cell_padding_counted_once);
+    RUN(test_table_row_height_uses_tallest_padded_cell);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }

@@ -73,7 +73,9 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
             cell->x = ix + c * col_w + cell->style.padding.left;
             cell->y = cy + cell->style.padding.top;
             cell->width = col_w - cell->style.padding.left - cell->style.padding.right;
-            cell->height = cell->style.font_size + 4 + cell->style.padding.top + cell->style.padding.bottom;
+            /* x/y/width above are the content box, so height is too; the
+             * padding is added once, to the row, below. */
+            cell->height = cell->style.font_size + 4;
             int sc = cell->y;
             for (int j = 0; j < cell->child_count; j++) {
                 if (!cell->children[j]) continue;
@@ -83,8 +85,8 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
             }
             int ch = sc - cell->y;
             if (ch > cell->height) cell->height = ch;
-            cell->height += cell->style.padding.top + cell->style.padding.bottom;
-            if (cell->height > rh) rh = cell->height;
+            int padded = cell->height + cell->style.padding.top + cell->style.padding.bottom;
+            if (padded > rh) rh = padded;
         }
         row->height = rh; cy += rh;
     }
