@@ -176,6 +176,59 @@ TEST(test_reopen_closed) {
     eb_tabmgr_destroy(&tm);
 }
 
+/* Opens and closes n tabs named https://tN.example/; returns with one tab open. */
+static void close_n_tabs(eb_tab_manager_t *tm, int n) {
+    eb_tabmgr_init(tm);
+    eb_tabmgr_new(tm, "https://keep.com", false);
+    for (int i = 0; i < n; i++) {
+        char url[64];
+        snprintf(url, sizeof url, "https://t%d.example/", i);
+        int id = eb_tabmgr_new(tm, url, false);
+        eb_tabmgr_close(tm, id);
+    }
+}
+
+TEST(test_closed_list_keeps_newest_when_full) {
+    static eb_tab_manager_t tm;
+    close_n_tabs(&tm, EB_TAB_MAX_CLOSED + 5);
+    ASSERT(tm.closed_count == EB_TAB_MAX_CLOSED);
+    /* The oldest five fell off; the list runs t5 .. t36, oldest first. */
+    ASSERT(strcmp(tm.closed[0].url, "https://t5.example/") == 0);
+    char last[64];
+    snprintf(last, sizeof last, "https://t%d.example/", EB_TAB_MAX_CLOSED + 4);
+    ASSERT(strcmp(tm.closed[EB_TAB_MAX_CLOSED - 1].url, last) == 0);
+    eb_tabmgr_destroy(&tm);
+}
+
+TEST(test_reopen_after_full_list_returns_last_closed) {
+    static eb_tab_manager_t tm;
+    close_n_tabs(&tm, EB_TAB_MAX_CLOSED + 5);
+    for (int k = 0; k < 3; k++) {
+        char want[64];
+        snprintf(want, sizeof want, "https://t%d.example/", EB_TAB_MAX_CLOSED + 4 - k);
+        int id = eb_tabmgr_reopen_closed(&tm);
+        ASSERT(id > 0);
+        ASSERT(strcmp(eb_tabmgr_get(&tm, id)->url, want) == 0);
+    }
+    ASSERT(tm.closed_count == EB_TAB_MAX_CLOSED - 3);
+    eb_tabmgr_destroy(&tm);
+}
+
+TEST(test_closed_entry_has_no_stale_bytes) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+    eb_tabmgr_new(&tm, "https://keep.com", false);
+    for (int i = 0; i < EB_TAB_MAX_CLOSED; i++) {
+        int id = eb_tabmgr_new(&tm, "https://a-much-longer-address.example/path", false);
+        eb_tabmgr_close(&tm, id);
+    }
+    int id = eb_tabmgr_new(&tm, "https://b.example/", false);
+    eb_tabmgr_close(&tm, id);
+    ASSERT(strcmp(tm.closed[EB_TAB_MAX_CLOSED - 1].url, "https://b.example/") == 0);
+    ASSERT(strcmp(tm.closed[EB_TAB_MAX_CLOSED - 1].title, "New Tab") == 0);
+    eb_tabmgr_destroy(&tm);
+}
+
 TEST(test_duplicate_tab) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -335,6 +388,9 @@ int main(void) {
     RUN(test_zoom); RUN(test_tab_groups); RUN(test_group_collapse);
     RUN(test_hibernate); RUN(test_pinned_tab_no_hibernate);
     RUN(test_split_view); RUN(test_search_tabs); RUN(test_get_nonexistent);
+    RUN(test_closed_list_keeps_newest_when_full);
+    RUN(test_reopen_after_full_list_returns_last_closed);
+    RUN(test_closed_entry_has_no_stale_bytes);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
