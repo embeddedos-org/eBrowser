@@ -207,9 +207,39 @@ export function isBlockedDomain(hostname: string, blocklist: string[]): boolean 
   });
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
+};
+
+/** A lone surrogate or an out-of-range code point is not representable. */
+function fromCodePoint(cp: number): string {
+  if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return '�';
+  if (cp >= 0xd800 && cp <= 0xdfff) return '�';
+  return String.fromCodePoint(cp);
+}
+
+/**
+ * Decodes the five named XML entities and numeric character references.
+ *
+ * Deliberately ONE pass: chained .replace() calls re-scan text that earlier
+ * replacements produced, so "&amp;#39;" would decode to "'" instead of the
+ * literal "&#39;" the page actually asked for.
+ */
+function decodeHtmlEntities(text: string): string {
+  return text.replace(
+    /&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-f]+));/gi,
+    (whole, named: string | undefined, dec: string | undefined, hex: string | undefined) => {
+      if (named !== undefined) return HTML_ENTITIES[`&${named.toLowerCase()};`] ?? whole;
+      if (dec !== undefined) return fromCodePoint(Number(dec));
+      return fromCodePoint(parseInt(hex as string, 16));
+    },
+  );
+}
+
 export function extractPageTitle(html: string): string {
   const match = html.match(/<title[^>]*>([^<]*)<\/title>/i);
-  return match ? match[1].trim() : '';
+  // Decode before trimming, so a boundary "&#32;" is trimmed like a literal space.
+  return match ? decodeHtmlEntities(match[1]).trim() : '';
 }
 
 export function isValidURL(url: string): boolean {
