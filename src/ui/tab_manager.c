@@ -47,9 +47,16 @@ void eb_tabmgr_close(eb_tab_manager_t *tm, int id) {
     if (!tm) return;
     for (int i = 0; i < tm->tab_count; i++) {
         if (tm->tabs[i].id != id) continue;
-        /* Save to recently closed */
-        if (tm->closed_count < EB_TAB_MAX_CLOSED) {
+        /* Save to recently closed. When the list is full, drop the oldest
+         * entry, so the tab closed last is the one reopen_closed() returns. */
+        {
+            if (tm->closed_count == EB_TAB_MAX_CLOSED) {
+                memmove(&tm->closed[0], &tm->closed[1],
+                        (EB_TAB_MAX_CLOSED - 1) * sizeof(tm->closed[0]));
+                tm->closed_count--;
+            }
             eb_closed_tab_t *c = &tm->closed[tm->closed_count++];
+            memset(c, 0, sizeof(*c));
             strncpy(c->url, tm->tabs[i].url, EB_TAB_URL_MAX-1);
             strncpy(c->title, tm->tabs[i].title, EB_TAB_TITLE_MAX-1);
             c->closed_at = tab_now(); c->group_id = tm->tabs[i].group_id;
