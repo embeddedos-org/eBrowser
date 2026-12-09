@@ -63,6 +63,8 @@ bool eb_dl_pause(eb_download_mgr_t *dm, int id) {
 bool eb_dl_resume(eb_download_mgr_t *dm, int id) {
     eb_download_t *d = find_dl(dm, id);
     if (!d || d->state != EB_DL_PAUSED || !d->resumable) return false;
+    /* Same limit as eb_dl_start(): the download stays paused until a slot frees. */
+    if (dm->active_count >= dm->max_concurrent) return false;
     d->state = EB_DL_DOWNLOADING; dm->active_count++; return true;
 }
 
@@ -75,6 +77,7 @@ bool eb_dl_cancel(eb_download_mgr_t *dm, int id) {
 bool eb_dl_retry(eb_download_mgr_t *dm, int id) {
     eb_download_t *d = find_dl(dm, id);
     if (!d || d->state != EB_DL_FAILED) return false;
+    if (dm->active_count >= dm->max_concurrent) return false;
     d->state = EB_DL_DOWNLOADING; d->retry_count++;
     d->downloaded_bytes = 0; dm->active_count++; return true;
 }
