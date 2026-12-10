@@ -24,6 +24,12 @@ add_executable(test_url test_url.c)
 target_link_libraries(test_url PRIVATE eBrowser_network)
 add_test(NAME test_url COMMAND test_url)
 
+# omnibox.c is built straight into the test: its library, eBrowser_browser,
+# links LVGL and is only configured with eBrowser_BUILD_BROWSER.
+add_executable(test_omnibox test_omnibox.c ${CMAKE_SOURCE_DIR}/src/browser/omnibox.c)
+target_include_directories(test_omnibox PRIVATE ${CMAKE_SOURCE_DIR}/include)
+add_test(NAME test_omnibox COMMAND test_omnibox)
+
 add_executable(test_input test_input.c)
 target_link_libraries(test_input PRIVATE eBrowser_input)
 add_test(NAME test_input COMMAND test_input)

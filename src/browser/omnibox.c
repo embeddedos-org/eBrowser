@@ -34,12 +34,62 @@ bool eb_omnibox_has_scheme(const char *s) {
     return false;
 }
 
+/* URI schemes that are followed by digits in ordinary input (tel:123,
+ * mailto:123, javascript:1). A label with one of these names is not a host;
+ * the web app's address bar leaves these as searches too. */
+static const char *const kNotHosts[] = {
+    "about", "blob", "chrome", "data", "file", "ftp", "http", "https",
+    "javascript", "mailto", "sms", "tel", "vbscript", "ws", "wss", NULL,
+};
+
+static bool is_scheme_name(const char *s, size_t len) {
+    for (const char *const *p = kNotHosts; *p; p++) {
+        if (strlen(*p) != len) continue;
+        size_t i = 0;
+        for (; i < len; i++) {
+            char a = s[i];
+            if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+            if (a != (*p)[i]) break;
+        }
+        if (i == len) return true;
+    }
+    return false;
+}
+
+/* True if the host span [s, s+len) is "<label>:<port>": a label with at
+ * least one letter that is not a scheme name, then one ':' and a port from
+ * 1 to 65535. An all-digit label stays a search, so times, ratios and verse
+ * references (10:30, 16:9, 3:16) are not opened as hosts. */
+static bool is_host_port(const char *s, size_t len) {
+    const char *colon = memchr(s, ':', len);
+    if (!colon || colon == s) return false;
+
+    bool label_letter = false;
+    for (const char *p = s; p < colon; p++) {
+        if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')) {
+            label_letter = true;
+        }
+    }
+    if (!label_letter || is_scheme_name(s, (size_t)(colon - s))) return false;
+
+    size_t port_len = len - (size_t)(colon + 1 - s);
+    if (port_len == 0 || port_len > 5) return false;
+    unsigned long port = 0;
+    for (size_t i = 0; i < port_len; i++) {
+        char c = colon[1 + i];
+        if (c < '0' || c > '9') return false;
+        port = port * 10 + (unsigned long)(c - '0');
+    }
+    return port >= 1 && port <= 65535;
+}
+
 /* RFC-ish hostname detector. Accepts:
  *   foo.com[/path][?query][#frag]
  *   foo.bar.baz
  *   127.0.0.1, [::1]
  *   localhost
- *   anything containing ":<digits>/" (host:port style)
+ *   host:port with a port of 1-65535, dotted or not (intranet:8080[/path]);
+ *   the label needs a letter and must not be a scheme name (tel, mailto, ...)
  * Rejects strings with internal whitespace.
  */
 bool eb_omnibox_looks_like_url(const char *s) {
@@ -76,7 +126,8 @@ bool eb_omnibox_looks_like_url(const char *s) {
             return false;
         }
     }
-    return has_dot && has_alnum;
+    if (!has_dot) return is_host_port(s, host_len);
+    return has_alnum;
 }
 
 /* Conservative URL-encoder for query strings — encodes anything that isn't

@@ -3,8 +3,8 @@
 // Omnibox helpers — Chrome-style "smart" address bar input handling.
 // Given raw user input from the URL bar, produce a navigable URL:
 //   * already-schemed URLs (http://, https://, file://, chrome://) pass through
-//   * hostname-shaped input (foo.com, foo.com/bar, 127.0.0.1, localhost) gets
-//     "https://" prepended
+//   * hostname-shaped input (foo.com, foo.com/bar, 127.0.0.1, localhost, and
+//     host:port such as intranet:8080) gets "https://" prepended
 //   * everything else is treated as a search query against the configured
 //     default search engine (Google by default)
 //
@@ -38,9 +38,9 @@ bool eb_omnibox_normalize(const char *user_input,
  * (http, https, file, chrome, about, ftp). */
 bool eb_omnibox_has_scheme(const char *s);
 
-/* Returns true if @p s looks like a bare hostname or host[/path] — i.e. the
- * kind of input that should auto-prepend "https://" rather than become a
- * search query. */
+/* Returns true if @p s looks like a bare hostname, host:port or host[/path] —
+ * i.e. the kind of input that should auto-prepend "https://" rather than become
+ * a search query. */
 bool eb_omnibox_looks_like_url(const char *s);
 
 #endif /* eBrowser_OMNIBOX_H */
