@@ -123,12 +123,29 @@ int eb_tabmgr_create_group(eb_tab_manager_t *tm, const char *name, int color) {
     return g->id;
 }
 
+static void remove_from_group(eb_tab_manager_t *tm, int gid, int tid) {
+    for (int g = 0; g < tm->group_count; g++) {
+        if (tm->groups[g].id != gid) continue;
+        for (int j = 0; j < tm->groups[g].tab_count; j++)
+            if (tm->groups[g].tab_ids[j] == tid) {
+                for (int k = j; k < tm->groups[g].tab_count-1; k++)
+                    tm->groups[g].tab_ids[k] = tm->groups[g].tab_ids[k+1];
+                tm->groups[g].tab_count--;
+                return;
+            }
+        return;
+    }
+}
+
 bool eb_tabmgr_add_to_group(eb_tab_manager_t *tm, int tid, int gid) {
     if (!tm) return false;
     eb_managed_tab_t *t = find_tab(tm, tid); if (!t) return false;
     for (int i = 0; i < tm->group_count; i++) {
         if (tm->groups[i].id != gid) continue;
+        if (t->group_id == gid) return true;            /* already in it: list it once */
         if (tm->groups[i].tab_count >= EB_TAB_MAX) return false;
+        /* A tab is in one group: moving it takes it out of the old one. */
+        if (t->group_id >= 0) remove_from_group(tm, t->group_id, tid);
         t->group_id = gid;
         tm->groups[i].tab_ids[tm->groups[i].tab_count++] = tid;
         return true;

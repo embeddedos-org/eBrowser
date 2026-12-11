@@ -375,6 +375,76 @@ TEST(test_get_nonexistent) {
     eb_tabmgr_destroy(&tm);
 }
 
+static int group_count_of(const eb_tab_manager_t *tm, int gid, int tid) {
+    int n = 0;
+    for (int g = 0; g < tm->group_count; g++) {
+        if (tm->groups[g].id != gid) continue;
+        for (int j = 0; j < tm->groups[g].tab_count; j++)
+            if (tm->groups[g].tab_ids[j] == tid) n++;
+    }
+    return n;
+}
+
+TEST(test_move_tab_to_other_group) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+    int t1 = eb_tabmgr_new(&tm, "https://a.com", false);
+    int ga = eb_tabmgr_create_group(&tm, "A", 0x4285F4);
+    int gb = eb_tabmgr_create_group(&tm, "B", 0xEA4335);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, ga) == true);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, gb) == true);
+    ASSERT(eb_tabmgr_get(&tm, t1)->group_id == gb);
+    ASSERT(tm.groups[0].tab_count == 0);           /* left group A */
+    ASSERT(group_count_of(&tm, ga, t1) == 0);
+    ASSERT(tm.groups[1].tab_count == 1);
+    ASSERT(group_count_of(&tm, gb, t1) == 1);
+    eb_tabmgr_destroy(&tm);
+}
+
+TEST(test_add_to_same_group_twice) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+    int t1 = eb_tabmgr_new(&tm, "https://a.com", false);
+    int ga = eb_tabmgr_create_group(&tm, "A", 0x4285F4);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, ga) == true);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, ga) == true);
+    ASSERT(tm.groups[0].tab_count == 1);           /* listed once */
+    eb_tabmgr_close(&tm, t1);
+    ASSERT(tm.groups[0].tab_count == 0);           /* no stale id after close */
+    eb_tabmgr_destroy(&tm);
+}
+
+TEST(test_close_after_group_move) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+    int t1 = eb_tabmgr_new(&tm, "https://a.com", false);
+    int t2 = eb_tabmgr_new(&tm, "https://b.com", false);
+    int ga = eb_tabmgr_create_group(&tm, "A", 0x4285F4);
+    int gb = eb_tabmgr_create_group(&tm, "B", 0xEA4335);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, ga) == true);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t2, ga) == true);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, gb) == true);
+    ASSERT(tm.groups[0].tab_count == 1);
+    ASSERT(group_count_of(&tm, ga, t2) == 1);
+    eb_tabmgr_close(&tm, t1);
+    ASSERT(tm.groups[0].tab_count == 1);           /* t2 still in A */
+    ASSERT(group_count_of(&tm, ga, t2) == 1);
+    ASSERT(tm.groups[1].tab_count == 0);
+    eb_tabmgr_destroy(&tm);
+}
+
+TEST(test_add_to_unknown_group_keeps_membership) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+    int t1 = eb_tabmgr_new(&tm, "https://a.com", false);
+    int ga = eb_tabmgr_create_group(&tm, "A", 0x4285F4);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, ga) == true);
+    ASSERT(eb_tabmgr_add_to_group(&tm, t1, 999) == false);
+    ASSERT(eb_tabmgr_get(&tm, t1)->group_id == ga);
+    ASSERT(group_count_of(&tm, ga, t1) == 1);
+    eb_tabmgr_destroy(&tm);
+}
+
 int main(void) {
     printf("=== Tab Manager Tests ===\n");
     RUN(test_init); RUN(test_new_tab); RUN(test_new_tab_default_url);
@@ -391,6 +461,8 @@ int main(void) {
     RUN(test_closed_list_keeps_newest_when_full);
     RUN(test_reopen_after_full_list_returns_last_closed);
     RUN(test_closed_entry_has_no_stale_bytes);
+    RUN(test_move_tab_to_other_group); RUN(test_add_to_same_group_twice);
+    RUN(test_close_after_group_move); RUN(test_add_to_unknown_group_keeps_membership);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
