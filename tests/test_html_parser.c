@@ -405,6 +405,59 @@ TEST(test_parse_semantic_html5) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_tokenizer_lt_not_followed_by_tag_name_is_text) {
+    /* "<" opens a tag only before a letter, "/", "!" or "?"; otherwise it
+     * is part of the text (HTML "tag open state"). */
+    const char *cases[] = { "a < b", "x <= y", "1<2", "<3 love", "ends with <", "<<", "< >" };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_tokenizer_t tok;
+        eb_tokenizer_init(&tok, cases[i], strlen(cases[i]));
+        eb_html_token_t t = eb_tokenizer_next(&tok);
+        ASSERT(t.type == EB_TOK_TEXT);
+        ASSERT(strcmp(t.text, cases[i]) == 0);
+        t = eb_tokenizer_next(&tok);
+        ASSERT(t.type == EB_TOK_EOF);
+    }
+}
+
+TEST(test_tokenizer_lt_text_then_tag) {
+    const char *html = "a < b<i>c</i>";
+    eb_tokenizer_t tok;
+    eb_tokenizer_init(&tok, html, strlen(html));
+    eb_html_token_t t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_TEXT);
+    ASSERT(strcmp(t.text, "a < b") == 0);
+    t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_START_TAG);
+    ASSERT(strcmp(t.tag, "i") == 0);
+    t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_TEXT);
+    ASSERT(strcmp(t.text, "c") == 0);
+    t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_END_TAG);
+    ASSERT(strcmp(t.tag, "i") == 0);
+}
+
+TEST(test_parse_lt_in_text_keeps_text) {
+    const char *html = "<p>if x < 5 and y > 3 then</p><p>next</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *p = eb_dom_find_by_tag(doc, "p");
+    ASSERT(p != NULL);
+    ASSERT(p->child_count == 1);
+    ASSERT(p->children[0]->type == EB_NODE_TEXT);
+    ASSERT(strcmp(p->children[0]->text, "if x < 5 and y > 3 then") == 0);
+    /* Both paragraphs stay top-level siblings. */
+    eb_dom_node_t *body = p->parent;
+    ASSERT(body != NULL);
+    int paragraphs = 0;
+    for (int i = 0; i < body->child_count; i++)
+        if (body->children[i]->type == EB_NODE_ELEMENT &&
+            strcmp(body->children[i]->tag, "p") == 0) paragraphs++;
+    ASSERT(paragraphs == 2);
+    eb_dom_destroy(doc);
+}
+
 int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
@@ -437,6 +490,9 @@ int main(void) {
     RUN(test_parse_whitespace_handling);
     RUN(test_parse_empty_tags);
     RUN(test_parse_semantic_html5);
+    RUN(test_tokenizer_lt_not_followed_by_tag_name_is_text);
+    RUN(test_tokenizer_lt_text_then_tag);
+    RUN(test_parse_lt_in_text_keeps_text);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
