@@ -98,7 +98,12 @@ class URLValidator:
         return bool(self.SCHEME_RE.match(url))
 
     def normalize(self, url):
-        return url.rstrip("/").lower()
+        # RFC 3986 3.1 and 3.2.2: scheme and host are case-insensitive; path,
+        # query and fragment are not, so only the first two are lowered.
+        parts = urllib.parse.urlsplit(url.rstrip("/"))
+        return urllib.parse.urlunsplit(
+            (parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment)
+        )
 
     def extract_domain(self, url):
         try:
@@ -129,6 +134,15 @@ class TestURLValidator(unittest.TestCase):
 
     def test_normalize_trailing_slash(self):
         self.assertEqual(self.v.normalize("https://Example.COM/"), "https://example.com")
+
+    def test_normalize_keeps_path_case(self):
+        self.assertEqual(self.v.normalize("https://Example.COM/Page"), "https://example.com/Page")
+
+    def test_normalize_keeps_query_and_fragment_case(self):
+        self.assertEqual(
+            self.v.normalize("HTTPS://Example.COM/a?Q=X#Frag"),
+            "https://example.com/a?Q=X#Frag",
+        )
 
     def test_extract_domain(self):
         self.assertEqual(self.v.extract_domain("https://embeddedos.org/docs"), "embeddedos.org")
