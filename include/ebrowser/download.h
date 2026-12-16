@@ -27,10 +27,20 @@ typedef struct {
 
 void  eb_dl_init(eb_download_mgr_t *dm, const char *dir);
 void  eb_dl_destroy(eb_download_mgr_t *dm);
+/* Starts a download. Returns the new id, -1 on bad arguments or a full
+ * table, or -2 when max_concurrent downloads are already running. */
 int   eb_dl_start(eb_download_mgr_t *dm, const char *url, const char *filename);
 bool  eb_dl_pause(eb_download_mgr_t *dm, int id);
+/* Resumes a paused, resumable download. Returns false if the download is
+ * not in that state, and also while max_concurrent downloads are already
+ * running -- the same limit eb_dl_start() applies. The download stays
+ * EB_DL_PAUSED and resumes once a slot frees. */
 bool  eb_dl_resume(eb_download_mgr_t *dm, int id);
 bool  eb_dl_cancel(eb_download_mgr_t *dm, int id);
+/* Retries a failed download. Returns false if the download is not
+ * EB_DL_FAILED, and also while max_concurrent downloads are already
+ * running. The download stays EB_DL_FAILED, with retry_count unchanged,
+ * and can be retried once a slot frees. */
 bool  eb_dl_retry(eb_download_mgr_t *dm, int id);
 bool  eb_dl_remove(eb_download_mgr_t *dm, int id);
 eb_download_t *eb_dl_get(eb_download_mgr_t *dm, int id);
