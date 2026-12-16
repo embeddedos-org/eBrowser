@@ -1,18 +1,117 @@
 name: CI — eBrowser
 
+# Every push and pull-request check for eBrowser: native C build and tests,
+# the performance-regression check, the web-app checks, and the workflow
+# guard. Jobs that used to live in perf-regression.yml and web-app.yml keep
+# their own branch and path filters through the 'changes' job and their 'if:'.
+#
+# governance/workflows.json in embeddedos-org/.github limits this repository to
+# a fixed set of workflow files; add a job to an existing file instead of
+# adding a file.
+#
+# Pull requests get CI/CD only after review. On a pull request only the
+# workflow guard runs until the pull request has an approving review from a
+# maintainer or a trusted review bot (reusable-approval-gate.yml in
+# embeddedos-org/.github); the approval itself (pull_request_review) then
+# starts the CI/CD jobs, and later pushes to an approved pull request run them
+# again. Push, tag and workflow_dispatch runs are not gated.
+#
+# No workflow-level concurrency: the jobs from perf-regression.yml and
+# web-app.yml carry the concurrency their workflows had; the native C jobs
+# never had any.
 on:
   push:
     branches: [master, main, develop]
     tags: ["v*"]
+  # No branch filter here so the workflow guard checks every pull request;
+  # each CI/CD job below keeps its original base-branch filter in its 'if:'
+  # (github.base_ref is empty on pull_request_review, so the jobs read
+  # github.event.pull_request.base.ref).
   pull_request:
-    branches: [master, main, develop]
-
-permissions:
-  contents: read
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  # Was perf-regression.yml's manual trigger; only perf-regression runs on it.
+  workflow_dispatch:
 
 jobs:
+  # CI/CD gate: 'true' for every non-pull-request event, and for a pull
+  # request with an approving review (reusable-approval-gate.yml in
+  # embeddedos-org/.github).
+  approval:
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # The gate reads the pull request's reviews; a called workflow cannot
+    # have more permissions than its caller grants.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-approval-gate.yml@master
+
+  # Path filters for the jobs from perf-regression.yml and web-app.yml. A
+  # workflow has one `paths:` list, so per-job filters are computed here from
+  # the commit range instead. Their push and pull-request path lists differed,
+  # so the lists depend on the event. Pushes with no usable `before` commit,
+  # and manual runs, select every job. Tag pushes never ran those jobs (a
+  # manual run on a tag ref did run perf-regression, so only tag pushes skip).
+  changes:
+    name: Detect changed paths
+    needs: approval
+    if: needs.approval.outputs.approved == 'true' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      perf: ${{ steps.diff.outputs.perf }}
+      web_app: ${{ steps.diff.outputs.web_app }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          all=false
+          case "$EVENT" in
+            pull_request|pull_request_review) range="HEAD^1..HEAD" ;;
+            push)
+              if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+                all=true
+              else
+                range="$BEFORE..$GITHUB_SHA"
+              fi ;;
+            *) all=true ;;
+          esac
+          changed() {
+            if $all; then echo true; return; fi
+            if [ -n "$(git diff --name-only "$range" -- "$@")" ]; then echo true; else echo false; fi
+          }
+          {
+            case "$EVENT" in
+              pull_request|pull_request_review)
+                echo "perf=$(changed src include)"
+                echo "web_app=$(changed web-app)"
+                ;;
+              *)
+                echo "perf=$(changed src include tests/perf_regression.c)"
+                echo "web_app=$(changed web-app .github/workflows/ci.yml)"
+                ;;
+            esac
+          } | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Native C tests
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push'
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["master","main","develop"]'), github.event.pull_request.base.ref)))
+    permissions:
+      contents: read
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +135,13 @@ jobs:
   # (tests/http2_server.c and its Linux-only epoll include) went unnoticed.
   test-macos:
     name: Native C tests (macos-15)
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push'
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["master","main","develop"]'), github.event.pull_request.base.ref)))
+    permissions:
+      contents: read
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +162,13 @@ jobs:
 
   build:
     name: Native build (${{ matrix.os }})
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push'
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["master","main","develop"]'), github.event.pull_request.base.ref)))
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,3 +184,275 @@ jobs:
           -DeBrowser_BUILD_STANDALONE=OFF
       - name: Build
         run: cmake --build build --config Release --parallel 2
+
+  # Push: master/main touching src/, include/ or tests/perf_regression.c;
+  # pull request into master/main touching src/ or include/; manual runs.
+  # Was perf-regression.yml.
+  perf-regression:
+    name: Performance Check
+    needs: [approval, changes]
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && needs.changes.outputs.perf == 'true')
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref) && needs.changes.outputs.perf == 'true'))
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: perf-regression-${{ github.ref }}${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake libsdl2-dev jq
+
+      - name: Create include symlink
+        run: ln -sf ebrowser include/eBrowser
+
+      - name: Build (Release, optimized)
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DeBrowser_BUILD_STANDALONE=OFF \
+            -DeBrowser_BUILD_BROWSER=OFF \
+            -DeBrowser_BUILD_RENDER=OFF \
+            -DCMAKE_C_FLAGS="-O2"
+          cmake --build build --parallel $(nproc)
+
+      - name: Run performance regression test
+        id: perf
+        run: |
+          cd build/tests
+          ./perf_regression 2>/dev/null | tee /tmp/perf_output.txt
+          EXIT_CODE=${PIPESTATUS[0]}
+
+          # Extract JSON
+          sed -n '/PERF_JSON_START/,/PERF_JSON_END/p' /tmp/perf_output.txt | \
+            grep -v 'PERF_JSON' > /tmp/perf.json
+
+          # Parse key metrics
+          PIPELINE_RPS=$(jq '.metrics[] | select(.name=="pipeline_rps") | .value' /tmp/perf.json)
+          PIPELINE_US=$(jq '.metrics[] | select(.name=="pipeline") | .value' /tmp/perf.json)
+          FAILURES=$(jq '.failures' /tmp/perf.json)
+
+          echo "rps=$PIPELINE_RPS" >> $GITHUB_OUTPUT
+          echo "latency=$PIPELINE_US" >> $GITHUB_OUTPUT
+          echo "failures=$FAILURES" >> $GITHUB_OUTPUT
+          echo "exit_code=$EXIT_CODE" >> $GITHUB_OUTPUT
+
+      - name: Upload performance data
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results-${{ github.sha }}
+          path: /tmp/perf.json
+          retention-days: 90
+
+      # Fork PRs run with a read-only GITHUB_TOKEN, so the comment POST
+      # below gets 403 "Resource not accessible by integration" and fails
+      # the whole check even when all metrics pass (e.g. PR #58, run
+      # 43728336842). Skip the comment on fork PRs; results stay in the
+      # uploaded perf-results artifact. The metrics gate below is untouched.
+      - name: Comment on PR with results
+        # pull_request_review (the approval that starts this job) is treated
+        # like pull_request; fork PRs get a read-only token on both.
+        if: (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const rps = '${{ steps.perf.outputs.rps }}';
+            const latency = '${{ steps.perf.outputs.latency }}';
+            const failures = '${{ steps.perf.outputs.failures }}';
+            const status = failures === '0' ? '✅ All metrics within thresholds' : '❌ Performance regression detected';
+
+            const body = `## Performance Regression Check ${status}
+
+            | Metric | Value | Status |
+            |--------|-------|--------|
+            | Pipeline RPS | ${parseFloat(rps).toLocaleString()} req/s | ${failures === '0' ? '✅' : '❌'} |
+            | Pipeline Latency | ${parseFloat(latency).toFixed(1)} µs/req | ${failures === '0' ? '✅' : '❌'} |
+
+            <details><summary>Full results</summary>
+
+            \`\`\`
+            ${require('fs').readFileSync('/tmp/perf_output.txt', 'utf8').substring(0, 3000)}
+            \`\`\`
+            </details>
+
+            *Commit: ${context.sha.substring(0, 8)}*`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
+      - name: Fail on regression
+        if: steps.perf.outputs.failures != '0'
+        run: |
+          echo "::error::Performance regression detected: ${{ steps.perf.outputs.failures }} metrics exceeded thresholds"
+          exit 1
+
+  # web-app.yml: push to main/master/develop touching web-app/ (or this
+  # file); pull request into main/master touching web-app/. web-app.yml
+  # had no permissions block, so these jobs keep the default token.
+  # ─── Type Check & Lint ──────────────────────────────────────────────────────
+  # Was web-app.yml.
+  quality:
+    name: Quality Checks
+    needs: [approval, changes]
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && needs.changes.outputs.web_app == 'true'
+      && ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["main","master"]'), github.event.pull_request.base.ref)))
+    concurrency:
+      group: web-app-${{ github.ref }}-quality${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-app
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: ESLint
+        run: npm run lint --if-present
+
+  # ─── Build ──────────────────────────────────────────────────────────────────
+  # Was web-app.yml (job 'build').
+  web-app-build:
+    name: Production Build
+    runs-on: ubuntu-latest
+    needs: [approval, quality]
+    if: needs.approval.outputs.approved == 'true'
+    concurrency:
+      group: web-app-${{ github.ref }}-build${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: web-app
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-app-dist
+          path: web-app/dist/
+          retention-days: 7
+
+      - name: Build size report
+        run: |
+          echo "## Build Size Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| File | Size | Gzip |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|------|------|" >> $GITHUB_STEP_SUMMARY
+          find dist/assets -name "*.js" -o -name "*.css" | while read f; do
+            size=$(du -sh "$f" | cut -f1)
+            echo "| $(basename $f) | $size | - |" >> $GITHUB_STEP_SUMMARY
+          done
+
+  # ─── Tests ──────────────────────────────────────────────────────────────────
+  # Was web-app.yml (job 'test').
+  web-app-test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: [approval, quality]
+    if: needs.approval.outputs.approved == 'true'
+    concurrency:
+      group: web-app-${{ github.ref }}-test${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: web-app
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run tests
+        run: npm test --if-present -- --reporter=verbose
+
+  # ─── Extension Build ─────────────────────────────────────────────────────────
+  # Was web-app.yml.
+  extension:
+    name: Extension Package
+    runs-on: ubuntu-latest
+    needs: [approval, changes]
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && needs.changes.outputs.web_app == 'true'
+      && ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
+          || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && contains(fromJSON('["main","master"]'), github.event.pull_request.base.ref)))
+      && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    concurrency:
+      group: web-app-${{ github.ref }}-extension${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package extension
+        run: |
+          cd extension
+          zip -r ../ebrowser-extension-v2.zip . \
+            --exclude "*.git*" \
+            --exclude "*.DS_Store*"
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ebrowser-extension
+          path: ebrowser-extension-v2.zip
+          retention-days: 30
+
+  # Fails when .github/workflows/ holds a file that governance/workflows.json
+  # in embeddedos-org/.github does not allow. Runs on every pull request,
+  # approved or not, and every push; not again for a review.
+  workflow-guard:
+    uses: embeddedos-org/.github/.github/workflows/reusable-workflow-guard.yml@master
