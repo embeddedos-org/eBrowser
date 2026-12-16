@@ -34,13 +34,15 @@ bool  eb_dl_pause(eb_download_mgr_t *dm, int id);
 /* Resumes a paused, resumable download. Returns false if the download is
  * not in that state, and also while max_concurrent downloads are already
  * running -- the same limit eb_dl_start() applies. The download stays
- * EB_DL_PAUSED and resumes once a slot frees. */
+ * EB_DL_PAUSED; nothing resumes it automatically, so once a slot frees
+ * the caller must call eb_dl_resume() again. */
 bool  eb_dl_resume(eb_download_mgr_t *dm, int id);
 bool  eb_dl_cancel(eb_download_mgr_t *dm, int id);
 /* Retries a failed download. Returns false if the download is not
  * EB_DL_FAILED, and also while max_concurrent downloads are already
- * running. The download stays EB_DL_FAILED, with retry_count unchanged,
- * and can be retried once a slot frees. */
+ * running. The download stays EB_DL_FAILED, with retry_count unchanged;
+ * nothing retries it automatically, so once a slot frees the caller must
+ * call eb_dl_retry() again. */
 bool  eb_dl_retry(eb_download_mgr_t *dm, int id);
 bool  eb_dl_remove(eb_download_mgr_t *dm, int id);
 eb_download_t *eb_dl_get(eb_download_mgr_t *dm, int id);
