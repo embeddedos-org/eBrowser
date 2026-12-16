@@ -57,6 +57,14 @@ static bool starts_with(eb_tokenizer_t *tok, const char *str) {
     return strncasecmp(tok->input + tok->pos, str, slen) == 0;
 }
 
+/* A '<' starts markup only when a letter, '/', '!' or '?' follows it (the HTML
+ * "tag open state"); otherwise, as in "a < b" or "x <= 5", it is text. */
+static bool tag_opens_at(eb_tokenizer_t *tok, size_t pos) {
+    if (pos + 1 >= tok->len || tok->input[pos] != '<') return false;
+    char c = tok->input[pos + 1];
+    return isalpha((unsigned char)c) || c == '/' || c == '!' || c == '?';
+}
+
 static void parse_tag_name(eb_tokenizer_t *tok, char *out, size_t max) {
     size_t i = 0;
     while (tok->pos < tok->len && i < max - 1) {
@@ -123,7 +131,7 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
     memset(&token, 0, sizeof(token));
     if (!tok || tok->pos >= tok->len) { token.type = EB_TOK_EOF; return token; }
 
-    if (peek(tok) == '<') {
+    if (tag_opens_at(tok, tok->pos)) {
         advance(tok);
         if (starts_with(tok, "!DOCTYPE") || starts_with(tok, "!doctype")) {
             token.type = EB_TOK_DOCTYPE;
@@ -162,7 +170,7 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
     token.type = EB_TOK_TEXT;
     size_t ti = 0;
     while (tok->pos < tok->len && ti < EB_DOM_MAX_TEXT_LEN - 1) {
-        if (peek(tok) == '<') break;
+        if (tag_opens_at(tok, tok->pos)) break;
         token.text[ti++] = advance(tok);
     }
     token.text[ti] = '\0';
