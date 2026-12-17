@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <stdio.h>
 
 int eb_url_default_port(const char *scheme) {
@@ -25,7 +25,7 @@ bool eb_url_parse(const char *url_str, eb_url_t *out) {
         size_t slen = (size_t)(scheme_end - p);
         if (slen >= EB_URL_MAX_SCHEME) slen = EB_URL_MAX_SCHEME - 1;
         for (size_t i = 0; i < slen; i++)
-            out->scheme[i] = (char)tolower((unsigned char)p[i]);
+            out->scheme[i] = (char)eb_ascii_tolower((unsigned char)p[i]);
         p = scheme_end + 3;
     } else {
         strncpy(out->scheme, "http", EB_URL_MAX_SCHEME - 1);
@@ -45,7 +45,7 @@ bool eb_url_parse(const char *url_str, eb_url_t *out) {
     if (*p == ':') {
         p++;
         out->port = atoi(p);
-        while (*p && isdigit((unsigned char)*p)) p++;
+        while (*p && eb_is_ascii_digit((unsigned char)*p)) p++;
     }
 
     if (*p == '/') {

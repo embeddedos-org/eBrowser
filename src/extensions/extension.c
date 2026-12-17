@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <time.h>
 
 void eb_ext_mgr_init(eb_ext_manager_t *m, const char *dir) {
@@ -31,7 +31,7 @@ eb_extension_t *eb_ext_find(eb_ext_manager_t *m, const char *id) {
 
 /* --- Manifest V3 JSON parser (lightweight, no external deps) --- */
 
-static const char *skip_ws(const char *p) { while (*p && isspace((unsigned char)*p)) p++; return p; }
+static const char *skip_ws(const char *p) { while (*p && eb_is_ascii_space((unsigned char)*p)) p++; return p; }
 
 static const char *parse_string(const char *p, char *out, size_t max) {
     p = skip_ws(p);
@@ -107,7 +107,7 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
         size_t j = 0;
         for (size_t i = 0; ext->name[i] && j < EB_EXT_MAX_NAME-1; i++) {
             char c = ext->name[i];
-            if (isalnum((unsigned char)c)) ext->id[j++] = tolower((unsigned char)c);
+            if (eb_is_ascii_alnum((unsigned char)c)) ext->id[j++] = eb_ascii_tolower((unsigned char)c);
             else if (c == ' ' && j > 0 && ext->id[j-1] != '_') ext->id[j++] = '_';
         }
     }

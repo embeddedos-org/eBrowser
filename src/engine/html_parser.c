@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <stdio.h>
 
 static const char *s_void_elements[] = {
@@ -39,7 +39,7 @@ void eb_tokenizer_init(eb_tokenizer_t *tok, const char *html, size_t len) {
 }
 
 static void skip_whitespace(eb_tokenizer_t *tok) {
-    while (tok->pos < tok->len && isspace((unsigned char)tok->input[tok->pos]))
+    while (tok->pos < tok->len && eb_is_ascii_space((unsigned char)tok->input[tok->pos]))
         tok->pos++;
 }
 
@@ -62,15 +62,15 @@ static bool starts_with(eb_tokenizer_t *tok, const char *str) {
 static bool tag_opens_at(eb_tokenizer_t *tok, size_t pos) {
     if (pos + 1 >= tok->len || tok->input[pos] != '<') return false;
     char c = tok->input[pos + 1];
-    return isalpha((unsigned char)c) || c == '/' || c == '!' || c == '?';
+    return eb_is_ascii_alpha((unsigned char)c) || c == '/' || c == '!' || c == '?';
 }
 
 static void parse_tag_name(eb_tokenizer_t *tok, char *out, size_t max) {
     size_t i = 0;
     while (tok->pos < tok->len && i < max - 1) {
         char c = peek(tok);
-        if (isalnum((unsigned char)c) || c == '-' || c == '_') {
-            out[i++] = (char)tolower((unsigned char)c);
+        if (eb_is_ascii_alnum((unsigned char)c) || c == '-' || c == '_') {
+            out[i++] = (char)eb_ascii_tolower((unsigned char)c);
             advance(tok);
         } else break;
     }
@@ -92,7 +92,7 @@ static void parse_attr_value(eb_tokenizer_t *tok, char *out, size_t max) {
          * value (unquoted) state"); '/' is part of it: href=/docs. */
         while (tok->pos < tok->len && i < max - 1) {
             char c = peek(tok);
-            if (isspace((unsigned char)c) || c == '>') break;
+            if (eb_is_ascii_space((unsigned char)c) || c == '>') break;
             out[i++] = advance(tok);
         }
     }
@@ -108,8 +108,8 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
         size_t ni = 0;
         while (tok->pos < tok->len && ni < EB_DOM_MAX_TAG_LEN - 1) {
             c = peek(tok);
-            if (c == '=' || c == '>' || c == '/' || isspace((unsigned char)c)) break;
-            name[ni++] = (char)tolower((unsigned char)advance(tok));
+            if (c == '=' || c == '>' || c == '/' || eb_is_ascii_space((unsigned char)c)) break;
+            name[ni++] = (char)eb_ascii_tolower((unsigned char)advance(tok));
         }
         name[ni] = '\0';
         if (ni == 0) { advance(tok); continue; }
@@ -243,7 +243,7 @@ eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
             case EB_TOK_TEXT: {
                 bool only_space = true;
                 for (size_t i = 0; token.text[i]; i++) {
-                    if (!isspace((unsigned char)token.text[i])) { only_space = false; break; }
+                    if (!eb_is_ascii_space((unsigned char)token.text[i])) { only_space = false; break; }
                 }
                 if (!only_space) {
                     eb_dom_node_t *txt = eb_dom_create_text(token.text);
