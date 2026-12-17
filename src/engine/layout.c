@@ -70,24 +70,31 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
         for (int c = 0; c < row->child_count; c++) {
             eb_layout_box_t *cell = row->children[c];
             if (!cell) continue;
-            cell->x = ix + c * col_w + cell->style.padding.left;
-            cell->y = cy + cell->style.padding.top;
-            cell->width = col_w - cell->style.padding.left - cell->style.padding.right;
-            /* x/y/width above are the content box, so height is too; the
-             * padding is added once, to the row, below. */
-            cell->height = cell->style.font_size + 4;
-            int sc = cell->y;
+            /* A cell is stored as its border box, like every other box: it
+             * fills its column slot, and its children are placed inside its
+             * padding. The renderer paints x/y/width/height as they are, so
+             * a background or border covers the padding too. */
+            cell->x = ix + c * col_w;
+            cell->y = cy;
+            cell->width = col_w;
+            int content_x = cell->x + cell->style.padding.left;
+            int content_y = cell->y + cell->style.padding.top;
+            int content_w = col_w - cell->style.padding.left - cell->style.padding.right;
+            int content_h = cell->style.font_size + 4;
+            int sc = content_y;
             for (int j = 0; j < cell->child_count; j++) {
                 if (!cell->children[j]) continue;
-                cell->children[j]->x = cell->x; cell->children[j]->y = sc;
-                cell->children[j]->width = cell->width; cell->children[j]->height = cell->children[j]->style.font_size + 4;
+                cell->children[j]->x = content_x; cell->children[j]->y = sc;
+                cell->children[j]->width = content_w; cell->children[j]->height = cell->children[j]->style.font_size + 4;
                 sc += cell->children[j]->height;
             }
-            int ch = sc - cell->y;
-            if (ch > cell->height) cell->height = ch;
-            int padded = cell->height + cell->style.padding.top + cell->style.padding.bottom;
-            if (padded > rh) rh = padded;
+            if (sc - content_y > content_h) content_h = sc - content_y;
+            cell->height = content_h + cell->style.padding.top + cell->style.padding.bottom;
+            if (cell->height > rh) rh = cell->height;
         }
+        /* Every cell is as tall as its row, so a short cell's background
+         * ends where its taller neighbours' do. */
+        for (int c = 0; c < row->child_count; c++) if (row->children[c]) row->children[c]->height = rh;
         row->height = rh; cy += rh;
     }
     if (s->height_auto) box->height = (cy - iy) + s->padding.top + s->padding.bottom;
