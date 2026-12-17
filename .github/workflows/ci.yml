@@ -34,6 +34,21 @@ jobs:
   # The same suite on macOS. The native build below runs there with
   # BUILD_TESTING=OFF, so a test target that does not compile on macOS
   # (tests/http2_server.c and its Linux-only epoll include) went unnoticed.
+  python-unit:
+    name: Python unit tests (tests/unit)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests/unit
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q tests/unit
+
   test-macos:
     name: Native C tests (macos-15)
     runs-on: macos-15
