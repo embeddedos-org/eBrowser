@@ -1,6 +1,6 @@
 # eBrowser privacy invariants
 
-Developer documentation for the privacy engine (`src/privacy/`, `include/ebrowser/privacy.h`).
+Developer documentation for the privacy engine (`src/privacy/`, `include/eBrowser/privacy.h`).
 These are the guarantees the engine holds — behavior that must not regress.
 
 ## Referrer-policy matrix
@@ -87,7 +87,7 @@ mode's decided policy.
 
 The wiring gap noted in the "Anti-fingerprinting ladder" section is now
 closed. `eb_anti_fingerprint_t` is embedded in `eb_privacy_t`
-(`include/ebrowser/privacy.h`), owned end-to-end by the privacy engine:
+(`include/eBrowser/privacy.h`), owned end-to-end by the privacy engine:
 `eb_priv_init()` runs `eb_afp_init()`, `eb_priv_destroy()` runs
 `eb_afp_destroy()`, and `eb_priv_set_mode()` drives `eb_afp_set_level()`
 with the decided mapping:
@@ -116,7 +116,7 @@ and telemetry policy for the `eb_afp_score_t` risk field.
 ## Anti-fingerprinting ladder
 
 `src/security/anti_fingerprint/` (`eb_anti_fingerprint_t`,
-`include/ebrowser/anti_fingerprint.h`) implements the fingerprinting
+`include/eBrowser/anti_fingerprint.h`) implements the fingerprinting
 defense an earlier revision of this doc listed as a future milestone.
 The AFP struct is embedded in `eb_privacy_t` and wired to privacy modes
 as documented above ("Mode → AFP-level mapping").

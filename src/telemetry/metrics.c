@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "ebrowser/metrics.h"
+#include "eBrowser/metrics.h"
 #include <string.h>
 #include <stdio.h>
 
