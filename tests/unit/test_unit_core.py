@@ -101,9 +101,11 @@ class URLValidator:
         # RFC 3986 3.1 and 3.2.2: scheme and host are case-insensitive; path,
         # query and fragment are not, so only the first two are lowered.
         parts = urllib.parse.urlsplit(url.rstrip("/"))
-        return urllib.parse.urlunsplit(
-            (parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment)
-        )
+        # The host is the part after the last "@": a password may contain "@".
+        # Userinfo and port keep their case.
+        userinfo, sep, hostport = parts.netloc.rpartition("@")
+        netloc = f"{userinfo}{sep}{hostport.lower()}"
+        return urllib.parse.urlunsplit((parts.scheme.lower(), netloc, parts.path, parts.query, parts.fragment))
 
     def extract_domain(self, url):
         try:
@@ -137,6 +139,18 @@ class TestURLValidator(unittest.TestCase):
 
     def test_normalize_keeps_path_case(self):
         self.assertEqual(self.v.normalize("https://Example.COM/Page"), "https://example.com/Page")
+
+    def test_normalize_keeps_userinfo_case(self):
+        self.assertEqual(
+            self.v.normalize("https://User:Pass@Example.COM/Path"),
+            "https://User:Pass@example.com/Path",
+        )
+
+    def test_normalize_userinfo_may_contain_at_sign(self):
+        self.assertEqual(
+            self.v.normalize("https://us:p@Ss@Example.COM:8080/x"),
+            "https://us:p@Ss@example.com:8080/x",
+        )
 
     def test_normalize_keeps_query_and_fragment_case(self):
         self.assertEqual(
