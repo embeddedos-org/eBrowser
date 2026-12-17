@@ -58,11 +58,35 @@ static bool starts_with(eb_tokenizer_t *tok, const char *str) {
 }
 
 /* A '<' starts markup only when a letter, '/', '!' or '?' follows it (the HTML
- * "tag open state"); otherwise, as in "a < b" or "x <= 5", it is text. */
+ * "tag open state"); otherwise, as in "a < b" or "x <= 5", it is text. "</" as
+ * the last two characters of the input is text as well (the "end tag open
+ * state" at end of input emits both characters). */
 static bool tag_opens_at(eb_tokenizer_t *tok, size_t pos) {
     if (pos + 1 >= tok->len || tok->input[pos] != '<') return false;
     char c = tok->input[pos + 1];
-    return isalpha((unsigned char)c) || c == '/' || c == '!' || c == '?';
+    if (c == '/') return pos + 2 < tok->len;
+    return isalpha((unsigned char)c) || c == '!' || c == '?';
+}
+
+/* "</>" is an end tag with no name; the HTML "end tag open state" emits no
+ * token for it at all. */
+static bool empty_end_tag_at(eb_tokenizer_t *tok, size_t pos) {
+    return pos + 2 < tok->len && tok->input[pos] == '<' &&
+           tok->input[pos + 1] == '/' && tok->input[pos + 2] == '>';
+}
+
+/* The HTML "bogus comment state": everything up to the next '>', or to the
+ * end of the input, is the data of a comment token. Data that does not fit in
+ * the token is consumed and dropped, so it is never read again as markup. */
+static void parse_bogus_comment(eb_tokenizer_t *tok, eb_html_token_t *token) {
+    size_t ti = 0;
+    token->type = EB_TOK_COMMENT;
+    while (tok->pos < tok->len) {
+        char c = advance(tok);
+        if (c == '>') break;
+        if (ti < EB_DOM_MAX_TEXT_LEN - 1) token->text[ti++] = c;
+    }
+    token->text[ti] = '\0';
 }
 
 static void parse_tag_name(eb_tokenizer_t *tok, char *out, size_t max) {
@@ -129,7 +153,9 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
 eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
     eb_html_token_t token;
     memset(&token, 0, sizeof(token));
-    if (!tok || tok->pos >= tok->len) { token.type = EB_TOK_EOF; return token; }
+    if (!tok) { token.type = EB_TOK_EOF; return token; }
+    while (empty_end_tag_at(tok, tok->pos)) tok->pos += 3;
+    if (tok->pos >= tok->len) { token.type = EB_TOK_EOF; return token; }
 
     if (tag_opens_at(tok, tok->pos)) {
         advance(tok);
@@ -149,8 +175,21 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
             token.text[ti] = '\0';
             return token;
         }
+        if (peek(tok) == '!' || peek(tok) == '?') {
+            /* "<!" that is neither a DOCTYPE nor "<!--", and every "<?": a
+             * bogus comment. The '!' is not part of its data; the '?' is. */
+            if (peek(tok) == '!') advance(tok);
+            parse_bogus_comment(tok, &token);
+            return token;
+        }
         if (peek(tok) == '/') {
             advance(tok);
+            if (!isalpha((unsigned char)peek(tok))) {
+                /* "</" before anything but a letter, as in "</ b>" or
+                 * "</3>": a bogus comment, not an end tag with no name. */
+                parse_bogus_comment(tok, &token);
+                return token;
+            }
             token.type = EB_TOK_END_TAG;
             parse_tag_name(tok, token.tag, EB_DOM_MAX_TAG_LEN);
             while (tok->pos < tok->len && advance(tok) != '>') {}
