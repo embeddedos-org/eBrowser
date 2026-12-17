@@ -12,9 +12,6 @@ echo ""
 command -v cmake >/dev/null 2>&1 || { echo "Installing cmake..."; brew install cmake; }
 command -v sdl2-config >/dev/null 2>&1 || { echo "Installing SDL2..."; brew install sdl2; }
 
-# Create include symlink for case-sensitive APFS
-ln -sf ebrowser include/eBrowser 2>/dev/null || true
-
 echo "[1/4] Configuring with security hardening..."
 cmake -B build \
     -DCMAKE_BUILD_TYPE=Release \
