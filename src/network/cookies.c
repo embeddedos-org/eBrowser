@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <time.h>
 
 void eb_cookie_jar_init(eb_cookie_jar_t *jar) { if (jar) memset(jar, 0, sizeof(eb_cookie_jar_t)); }
@@ -14,7 +14,7 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
     if (domain) strncpy(c.domain, domain, EB_COOKIE_MAX_DOMAIN - 1);
     strcpy(c.path, "/"); c.valid = true;
     const char *p = header;
-    while (*p && isspace((unsigned char)*p)) p++;
+    while (*p && eb_is_ascii_space((unsigned char)*p)) p++;
     const char *eq = strchr(p, '=');
     if (!eq) return false;
     size_t nlen = (size_t)(eq - p); if (nlen >= EB_COOKIE_MAX_NAME) nlen = EB_COOKIE_MAX_NAME - 1;
@@ -25,7 +25,7 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
     strncpy(c.value, p, vlen);
     if (semi) p = semi + 1; else p += vlen;
     while (*p) {
-        while (*p && (isspace((unsigned char)*p) || *p == ';')) p++;
+        while (*p && (eb_is_ascii_space((unsigned char)*p) || *p == ';')) p++;
         if (!*p) break;
         if (strncasecmp(p, "Secure", 6) == 0) { c.secure = true; p += 6; }
         else if (strncasecmp(p, "HttpOnly", 8) == 0) { c.http_only = true; p += 8; }
