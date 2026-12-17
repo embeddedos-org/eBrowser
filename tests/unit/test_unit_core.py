@@ -101,6 +101,9 @@ class URLValidator:
         # RFC 3986 3.1 and 3.2.2: scheme and host are case-insensitive; path,
         # query and fragment are not, so only the first two are lowered.
         parts = urllib.parse.urlsplit(url.rstrip("/"))
+        # Without a scheme there is no way to tell where the host starts, so a
+        # schemeless input has an empty netloc and is returned unchanged apart
+        # from the trailing slash. is_valid() rejects such input.
         # The host is the part after the last "@": a password may contain "@".
         # Userinfo and port keep their case.
         userinfo, sep, hostport = parts.netloc.rpartition("@")
@@ -151,6 +154,9 @@ class TestURLValidator(unittest.TestCase):
             self.v.normalize("https://us:p@Ss@Example.COM:8080/x"),
             "https://us:p@Ss@example.com:8080/x",
         )
+
+    def test_normalize_schemeless_input_is_returned_unchanged(self):
+        self.assertEqual(self.v.normalize("Example.COM/Page/"), "Example.COM/Page")
 
     def test_normalize_keeps_query_and_fragment_case(self):
         self.assertEqual(
