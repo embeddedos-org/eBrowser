@@ -52,6 +52,20 @@ TEST(test_js_timers) {
     eb_js_deinit(&ctx);
 }
 
+TEST(test_cookie_jar_reuses_removed_slots) {
+    static eb_cookie_jar_t jar;
+    char hdr[64];
+    eb_cookie_jar_init(&jar);
+    for (int i = 0; i < EB_COOKIE_JAR_SIZE; i++) {
+        snprintf(hdr, sizeof(hdr), "c%d=1", i);
+        ASSERT(eb_cookie_jar_parse_set_cookie(&jar, hdr, "example.com"));
+    }
+    ASSERT(!eb_cookie_jar_parse_set_cookie(&jar, "extra=1", "example.com"));
+    ASSERT(eb_cookie_jar_remove(&jar, "c5", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "extra=1", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == EB_COOKIE_JAR_SIZE);
+}
+
 TEST(test_cache_basic) {
     static eb_cache_t cache;
     eb_cache_init(&cache, 1024 * 1024);
@@ -215,6 +229,7 @@ int main(void) {
     RUN(test_js_console_log);
     RUN(test_js_eval_console);
     RUN(test_js_timers);
+    RUN(test_cookie_jar_reuses_removed_slots);
     RUN(test_cache_basic);
     RUN(test_cache_reuses_freed_slots);
     RUN(test_cookies_basic);
