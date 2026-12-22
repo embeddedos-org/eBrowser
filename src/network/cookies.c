@@ -16,7 +16,9 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
     const char *p = header;
     while (*p && isspace((unsigned char)*p)) p++;
     const char *eq = strchr(p, '=');
-    if (!eq) return false;
+    /* The '=' has to belong to the name-value pair, not to an attribute. */
+    const char *pair_end = strchr(p, ';');
+    if (!eq || (pair_end && eq > pair_end)) return false;
     size_t nlen = (size_t)(eq - p); if (nlen >= EB_COOKIE_MAX_NAME) nlen = EB_COOKIE_MAX_NAME - 1;
     strncpy(c.name, p, nlen); p = eq + 1;
     const char *semi = strchr(p, ';');
