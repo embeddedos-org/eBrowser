@@ -209,6 +209,28 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"padding-left")==0) s->padding.left=eb_css_parse_length(value);
     else if (strcmp(name,"width")==0) { if (strcasecmp(value,"auto")==0) s->width_auto=true; else { s->width=eb_css_parse_length(value); s->width_auto=false; } }
     else if (strcmp(name,"height")==0) { if (strcasecmp(value,"auto")==0) s->height_auto=true; else { s->height=eb_css_parse_length(value); s->height_auto=false; } }
+    else if (strcmp(name,"border")==0) {
+        /* [ width || style || color ] in any order; no style, "none" or
+         * "hidden" means no border. The color defaults to currentcolor. */
+        int width=3; bool drawn=false; eb_color_t color=s->color;
+        const char *p=value;
+        while (*p) {
+            while (isspace((unsigned char)*p)) p++;
+            char word[EB_CSS_MAX_VALUE]={0}; size_t n=0; int depth=0;
+            for (; *p&&(depth>0||!isspace((unsigned char)*p)); p++) {
+                if (*p=='(') depth++; else if (*p==')'&&depth>0) depth--;
+                if (n<sizeof(word)-1) word[n++]=*p;
+            }
+            if (!n) break;
+            if (isdigit((unsigned char)word[0])||word[0]=='.') width=eb_css_parse_length(word);
+            else if (strcasecmp(word,"thin")==0) width=1;
+            else if (strcasecmp(word,"medium")==0) width=3;
+            else if (strcasecmp(word,"thick")==0) width=5;
+            else if (strcasecmp(word,"none")==0||strcasecmp(word,"hidden")==0) drawn=false;
+            else if (!parse_color_value(word,&color)) drawn=true;
+        }
+        s->border_width=drawn?width:0; s->border_color=color;
+    }
     else if (strcmp(name,"border-width")==0) s->border_width=eb_css_parse_length(value);
     else if (strcmp(name,"border-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->border_color=c; }
     else if (strcmp(name,"border-radius")==0) s->border_radius=eb_css_parse_length(value);
