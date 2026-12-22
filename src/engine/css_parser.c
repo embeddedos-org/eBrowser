@@ -207,7 +207,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"padding-right")==0) s->padding.right=eb_css_parse_length(value);
     else if (strcmp(name,"padding-bottom")==0) s->padding.bottom=eb_css_parse_length(value);
     else if (strcmp(name,"padding-left")==0) s->padding.left=eb_css_parse_length(value);
-    else if (strcmp(name,"width")==0) { if (strcasecmp(value,"auto")==0) s->width_auto=true; else { s->width=eb_css_parse_length(value); s->width_auto=false; } }
+    else if (strcmp(name,"width")==0) { s->width_percent=0; if (strcasecmp(value,"auto")==0) s->width_auto=true; else { s->width=eb_css_parse_length(value); s->width_auto=false; if (strchr(value,'%')) s->width_percent=s->width; } }
     else if (strcmp(name,"height")==0) { if (strcasecmp(value,"auto")==0) s->height_auto=true; else { s->height=eb_css_parse_length(value); s->height_auto=false; } }
     else if (strcmp(name,"border-width")==0) s->border_width=eb_css_parse_length(value);
     else if (strcmp(name,"border-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->border_color=c; }
