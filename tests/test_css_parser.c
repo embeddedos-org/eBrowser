@@ -72,6 +72,17 @@ TEST(test_color_whitespace) {
 
 // --- Length Parsing ---
 
+TEST(test_at_statement_keeps_next_rule) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "@charset \"utf-8\"; @import url(a.css); p { color: red; } @media print { p { color: blue; } } h1 { color: lime; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 2);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.g == 255);
+}
+
 TEST(test_parse_length_px) {
     ASSERT(eb_css_parse_length("16px") == 16);
     ASSERT(eb_css_parse_length("100px") == 100);
@@ -464,6 +475,7 @@ int main(void) {
     RUN(test_color_rgb_function);
     RUN(test_color_null);
     RUN(test_color_whitespace);
+    RUN(test_at_statement_keeps_next_rule);
     RUN(test_parse_length_px);
     RUN(test_parse_length_plain);
     RUN(test_parse_length_null);
