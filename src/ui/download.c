@@ -68,6 +68,7 @@ bool eb_dl_resume(eb_download_mgr_t *dm, int id) {
 
 bool eb_dl_cancel(eb_download_mgr_t *dm, int id) {
     eb_download_t *d = find_dl(dm, id); if (!d) return false;
+    if (d->state == EB_DL_COMPLETE || d->state == EB_DL_CANCELLED) return false; /* nothing to stop */
     if (d->state == EB_DL_DOWNLOADING) dm->active_count--;
     d->state = EB_DL_CANCELLED; return true;
 }
