@@ -44,8 +44,14 @@ bool eb_url_parse(const char *url_str, eb_url_t *out) {
 
     if (*p == ':') {
         p++;
-        out->port = atoi(p);
-        while (*p && isdigit((unsigned char)*p)) p++;
+        /* An empty port ("host:/") means the scheme's default (RFC 3986 3.2.3). */
+        if (isdigit((unsigned char)*p)) {
+            long port = 0;
+            for (; isdigit((unsigned char)*p); p++)
+                if (port <= 65535) port = port * 10 + (*p - '0');
+            if (port > 65535) return false;
+            out->port = (int)port;
+        }
     }
 
     if (*p == '/') {
