@@ -96,7 +96,10 @@ void eb_tabmgr_switch(eb_tab_manager_t *tm, int id) {
 int eb_tabmgr_duplicate(eb_tab_manager_t *tm, int id) {
     eb_managed_tab_t *src = find_tab(tm, id);
     if (!src) return -1;
-    return eb_tabmgr_new(tm, src->url, src->incognito);
+    int copy_id = eb_tabmgr_new(tm, src->url, src->incognito);
+    eb_managed_tab_t *copy = find_tab(tm, copy_id);
+    if (copy) { copy->zoom_percent = src->zoom_percent; copy->muted = src->muted; }
+    return copy_id;
 }
 
 eb_managed_tab_t *eb_tabmgr_get(eb_tab_manager_t *tm, int id) { return find_tab(tm, id); }
