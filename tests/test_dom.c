@@ -45,6 +45,19 @@ TEST(test_create_text) {
     eb_dom_destroy(txt);
 }
 
+TEST(test_class_list_add_that_does_not_fit) {
+    char full[EB_DOM_MAX_ATTR_LEN];
+    memset(full, 'a', sizeof(full));
+    full[sizeof(full) - 4] = '\0';
+    eb_dom_node_t *n = eb_dom_create_element("div");
+    eb_dom_set_attribute(n, "class", full);
+    ASSERT(!eb_dom_class_list_add(n, "active"));
+    ASSERT(strcmp(eb_dom_get_attribute(n, "class"), full) == 0);
+    ASSERT(eb_dom_class_list_add(n, "ab"));
+    ASSERT(eb_dom_class_list_contains(n, "ab"));
+    eb_dom_destroy(n);
+}
+
 TEST(test_create_text_null) {
     eb_dom_node_t *txt = eb_dom_create_text(NULL);
     ASSERT(txt == NULL);
@@ -342,6 +355,7 @@ int main(void) {
     RUN(test_create_element);
     RUN(test_create_element_null);
     RUN(test_create_text);
+    RUN(test_class_list_add_that_does_not_fit);
     RUN(test_create_text_null);
     RUN(test_create_comment);
     RUN(test_create_comment_null);
