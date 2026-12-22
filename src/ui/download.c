@@ -24,6 +24,32 @@ static eb_download_t *find_dl(eb_download_mgr_t *dm, int id) {
     return NULL;
 }
 
+static bool path_in_use(const eb_download_mgr_t *dm, const char *path) {
+    for (int i = 0; i < dm->count; i++) {
+        const eb_download_t *o = &dm->downloads[i];
+        if (o->state != EB_DL_CANCELLED && strcmp(o->save_path, path) == 0) return true;
+    }
+    return false;
+}
+
+/* "report.pdf" becomes "report (1).pdf" when the list already has that file.
+ * d is not counted in dm yet. */
+static void make_unique_path(const eb_download_mgr_t *dm, eb_download_t *d) {
+    char base[EB_DL_NAME_MAX];
+    memcpy(base, d->filename, sizeof(base));
+    const char *dot = strrchr(base, '.');
+    if (!dot || dot == base) dot = base + strlen(base);
+    for (int n = 1; n <= EB_DL_MAX && path_in_use(dm, d->save_path); n++) {
+        char suffix[16];
+        int slen = snprintf(suffix, sizeof(suffix), " (%d)", n);
+        size_t ext = strlen(dot), stem = (size_t)(dot - base);
+        if (ext > 32) ext = 32;
+        if (stem + (size_t)slen + ext > sizeof(d->filename) - 1) stem = sizeof(d->filename) - 1 - (size_t)slen - ext;
+        snprintf(d->filename, sizeof(d->filename), "%.*s%s%.*s", (int)stem, base, suffix, (int)ext, dot);
+        snprintf(d->save_path, sizeof(d->save_path), "%s/%s", dm->default_dir, d->filename);
+    }
+}
+
 int eb_dl_start(eb_download_mgr_t *dm, const char *url, const char *fn) {
     if (!dm || !url || dm->count >= EB_DL_MAX) return -1;
     if (dm->active_count >= dm->max_concurrent) return -2;
@@ -47,6 +73,7 @@ int eb_dl_start(eb_download_mgr_t *dm, const char *url, const char *fn) {
         else strcpy(d->filename, "download");
     }
     snprintf(d->save_path, EB_DL_PATH_MAX, "%s/%s", dm->default_dir, d->filename);
+    make_unique_path(dm, d);
     d->state = EB_DL_DOWNLOADING;
     d->started_at = dl_now();
     d->resumable = true;

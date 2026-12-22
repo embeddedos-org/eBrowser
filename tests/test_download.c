@@ -42,6 +42,21 @@ TEST(test_slash_in_query_does_not_start_a_segment) {
     ASSERT(strcmp(name_for("https://example.com/get/archive.zip?next=/home/index.html"), "archive.zip") == 0);
 }
 
+TEST(test_same_name_gets_a_number) {
+    static eb_download_mgr_t dm;
+    eb_dl_init(&dm, "/dl");
+
+    int a = eb_dl_start(&dm, "https://a.test/report.pdf", NULL);
+    int b = eb_dl_start(&dm, "https://b.test/report.pdf", NULL);
+    int c = eb_dl_start(&dm, "https://c.test/report.pdf", NULL);
+    ASSERT(strcmp(eb_dl_get(&dm, a)->save_path, "/dl/report.pdf") == 0);
+    ASSERT(strcmp(eb_dl_get(&dm, b)->save_path, "/dl/report (1).pdf") == 0);
+    ASSERT(strcmp(eb_dl_get(&dm, c)->save_path, "/dl/report (2).pdf") == 0);
+    ASSERT(eb_dl_cancel(&dm, a));
+    int d = eb_dl_start(&dm, "https://d.test/report.pdf", NULL);
+    ASSERT(strcmp(eb_dl_get(&dm, d)->save_path, "/dl/report.pdf") == 0);
+}
+
 TEST(test_trailing_slash_falls_back_to_download) {
     ASSERT(strcmp(name_for("https://example.com/files/"), "download") == 0);
     ASSERT(strcmp(name_for("https://example.com/files/?page=2"), "download") == 0);
@@ -57,6 +72,7 @@ TEST(test_explicit_filename_is_kept) {
 
 int main(void) {
     printf("=== Download Tests ===\n");
+    RUN(test_same_name_gets_a_number);
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
     RUN(test_trailing_slash_falls_back_to_download); RUN(test_explicit_filename_is_kept);
