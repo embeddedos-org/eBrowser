@@ -139,7 +139,10 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
         sh->fill=get_color_attr(tcs,tce,"fill",(eb_color_t){0,0,0,255},&sh->has_fill);
         sh->stroke=get_color_attr(tcs,tce,"stroke",(eb_color_t){0,0,0,255},&sh->has_stroke);
         sh->stroke_width=get_int_attr(tcs,tce,"stroke-width",1);
-        if(!sh->has_fill&&!sh->has_stroke){sh->has_fill=true;sh->fill=(eb_color_t){0,0,0,255};}
+        /* fill is black when it is not given; "none" means no fill. A line has no
+         * area to fill. */
+        char fv[8];
+        if (!find_attr(tcs,tce,"fill",fv,sizeof(fv))&&strcmp(tag,"line")!=0) sh->has_fill=true;
         if (strcmp(tag,"rect")==0) { sh->type=EB_SVG_RECT; sh->data.rect.x=get_int_attr(tcs,tce,"x",0); sh->data.rect.y=get_int_attr(tcs,tce,"y",0); sh->data.rect.width=get_int_attr(tcs,tce,"width",0); sh->data.rect.height=get_int_attr(tcs,tce,"height",0); sh->data.rect.rx=get_int_attr(tcs,tce,"rx",0); sh->data.rect.ry=get_int_attr(tcs,tce,"ry",0); svg->shape_count++; }
         else if (strcmp(tag,"circle")==0) { sh->type=EB_SVG_CIRCLE; sh->data.circle.cx=get_int_attr(tcs,tce,"cx",0); sh->data.circle.cy=get_int_attr(tcs,tce,"cy",0); sh->data.circle.r=get_int_attr(tcs,tce,"r",0); svg->shape_count++; }
         else if (strcmp(tag,"ellipse")==0) { sh->type=EB_SVG_ELLIPSE; sh->data.ellipse.cx=get_int_attr(tcs,tce,"cx",0); sh->data.ellipse.cy=get_int_attr(tcs,tce,"cy",0); sh->data.ellipse.rx=get_int_attr(tcs,tce,"rx",0); sh->data.ellipse.ry=get_int_attr(tcs,tce,"ry",0); svg->shape_count++; }
