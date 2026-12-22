@@ -99,7 +99,7 @@ void eb_js_tick(eb_js_ctx_t *ctx, int elapsed_ms) {
         t->elapsed_ms += elapsed_ms;
         if (t->elapsed_ms >= t->interval_ms) {
             eb_js_eval(ctx, t->callback_src, strlen(t->callback_src));
-            if (t->repeat) t->elapsed_ms = 0;
+            if (t->repeat) t->elapsed_ms = t->interval_ms > 0 ? t->elapsed_ms % t->interval_ms : 0;
             else t->active = false;
         }
     }
