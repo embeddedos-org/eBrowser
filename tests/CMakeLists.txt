@@ -12,6 +12,10 @@ add_executable(test_css_parser test_css_parser.c)
 target_link_libraries(test_css_parser PRIVATE eBrowser_engine)
 add_test(NAME test_css_parser COMMAND test_css_parser)
 
+add_executable(test_secure_storage_key test_secure_storage_key.c)
+target_link_libraries(test_secure_storage_key PRIVATE eBrowser_security)
+add_test(NAME test_secure_storage_key COMMAND test_secure_storage_key)
+
 add_executable(test_layout test_layout.c)
 target_link_libraries(test_layout PRIVATE eBrowser_engine)
 add_test(NAME test_layout COMMAND test_layout)
