@@ -2,6 +2,7 @@
 #include "eBrowser/http.h"
 #include "eBrowser/url.h"
 #include "eBrowser/tls.h"
+#include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -124,16 +125,17 @@ static int parse_response(const char *raw, size_t raw_len, eb_http_response_t *r
     resp->headers = (char *)malloc(header_len + 1);
     if (resp->headers) { memcpy(resp->headers, raw, header_len); resp->headers[header_len] = '\0'; }
 
-    const char *ct = strstr(raw, "Content-Type: ");
-    if (!ct) ct = strstr(raw, "content-type: ");
-    if (ct) {
-        ct += 14;
-        const char *ct_end = strstr(ct, "\r\n");
-        if (ct_end) {
-            size_t ct_len = (size_t)(ct_end - ct);
-            resp->content_type = (char *)malloc(ct_len + 1);
-            if (resp->content_type) { memcpy(resp->content_type, ct, ct_len); resp->content_type[ct_len] = '\0'; }
-        }
+    /* Header names have no case, and the space after ':' is optional. */
+    for (const char *line = strstr(raw, "\r\n"); line && line < header_end; line = strstr(line, "\r\n")) {
+        line += 2;
+        if (strncasecmp(line, "Content-Type:", 13) != 0) continue;
+        const char *ct = line + 13;
+        size_t ct_len = strcspn(ct, "\r\n"), skip = strspn(ct, " \t");
+        if (skip > ct_len) skip = ct_len;
+        ct += skip; ct_len -= skip;
+        resp->content_type = (char *)malloc(ct_len + 1);
+        if (resp->content_type) { memcpy(resp->content_type, ct, ct_len); resp->content_type[ct_len] = '\0'; }
+        break;
     }
 
     const char *body_start = header_end + 4;
