@@ -87,6 +87,20 @@ TEST(test_parse_length_null) {
     ASSERT(eb_css_parse_length(NULL) == 0);
 }
 
+TEST(test_rule_with_too_many_declarations) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    char css[2048] = "p {";
+    for (int i = 0; i < EB_CSS_MAX_PROPERTIES + 5; i++) strcat(css, " margin-top: 1px;");
+    strcat(css, " } h1 { color: red; }");
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 2);
+    ASSERT(ss.rules[0].prop_count == EB_CSS_MAX_PROPERTIES);
+    ASSERT(strcmp(ss.rules[1].selector, "h1") == 0);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.r == 255);
+}
+
 TEST(test_parse_length_whitespace) {
     ASSERT(eb_css_parse_length("  24px") == 24);
 }
@@ -467,6 +481,7 @@ int main(void) {
     RUN(test_parse_length_px);
     RUN(test_parse_length_plain);
     RUN(test_parse_length_null);
+    RUN(test_rule_with_too_many_declarations);
     RUN(test_parse_length_whitespace);
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);

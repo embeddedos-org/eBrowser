@@ -250,6 +250,8 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
             value[vi]='\0'; trim(value); if (pos<len&&css[pos]==';') pos++;
             if (name[0]&&value[0]) { strncpy(rule->properties[rule->prop_count].name,name,EB_CSS_MAX_VALUE-1); strncpy(rule->properties[rule->prop_count].value,value,EB_CSS_MAX_VALUE-1); rule->prop_count++; }
         }
+        /* The table can be full before the block ends: skip what is left. */
+        while (pos<len&&css[pos]!='}') pos++;
         if (pos<len&&css[pos]=='}') pos++;
         ss->rule_count++;
     }
