@@ -188,7 +188,8 @@ void eb_tabmgr_unsplit(eb_tab_manager_t *tm) {
 }
 
 int eb_tabmgr_reopen_closed(eb_tab_manager_t *tm) {
-    if (!tm || tm->closed_count == 0) return -1;
+    /* Check for room first: the entry is only taken off the list when it opens. */
+    if (!tm || tm->closed_count == 0 || tm->tab_count >= EB_TAB_MAX) return -1;
     eb_closed_tab_t *c = &tm->closed[--tm->closed_count];
     return eb_tabmgr_new(tm, c->url, false);
 }
