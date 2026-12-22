@@ -118,6 +118,23 @@ TEST(test_cookies_basic) {
     eb_cookie_jar_clear(&jar);
 }
 
+TEST(test_cookie_expires_attribute) {
+    static eb_cookie_jar_t jar;
+    char out[256];
+    eb_cookie_jar_init(&jar);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "sid=1", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "sid=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/", "example.com"));
+    ASSERT(eb_cookie_jar_get_for_url(&jar, "https://example.com/", true, out, sizeof(out)) == 0);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "a=1; expires=Wed, 09-Jun-2100 10:18:14 GMT", "example.com"));
+    ASSERT(jar.cookies[jar.count - 1].expires == INT64_C(4116219494));
+    /* Max-Age wins, in either order. */
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "a=2; Max-Age=60; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "example.com"));
+    ASSERT(eb_cookie_jar_get_for_url(&jar, "https://example.com/", true, out, sizeof(out)) == 1);
+    /* An unreadable date leaves a session cookie. */
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "b=1; Expires=soon", "example.com"));
+    ASSERT(jar.cookies[jar.count - 1].expires == 0);
+}
+
 TEST(test_cookies_set) {
     eb_cookie_jar_t jar;
     eb_cookie_jar_init(&jar);
@@ -218,6 +235,7 @@ int main(void) {
     RUN(test_cache_basic);
     RUN(test_cache_reuses_freed_slots);
     RUN(test_cookies_basic);
+    RUN(test_cookie_expires_attribute);
     RUN(test_cookies_set);
     RUN(test_logger);
     RUN(test_metrics);
