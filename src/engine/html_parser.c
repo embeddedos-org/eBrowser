@@ -198,6 +198,42 @@ static void parse_raw_text_content(eb_tokenizer_t *tok, const char *tag, eb_dom_
     }
 }
 
+/* True when tag is one of the space-separated words in list. */
+static bool in_list(const char *tag, const char *list) {
+    size_t n = strlen(tag);
+    for (const char *p = list; *p; p += strspn(p, " ")) {
+        size_t w = strcspn(p, " ");
+        if (w == n && strncmp(p, tag, n) == 0) return true;
+        p += w;
+    }
+    return false;
+}
+
+/* HTML allows some end tags to be left out: a new <li> ends the open one.
+ * Returns the stack position after the elements that a start tag closes. */
+static int close_implied(eb_dom_node_t **stack, int top, const char *tag) {
+    /* starts: these start tags; closes: end these open elements; within: but
+     * look no further up than these. */
+    static const struct { const char *starts, *closes, *within; } rules[] = {
+        {"address article aside blockquote details dir div dl fieldset figcaption figure footer form "
+         "h1 h2 h3 h4 h5 h6 header hr li dt dd main menu nav ol p pre section table ul",
+         "p", "button caption object table td template th"},
+        {"li", "li", "menu ol ul"},
+        {"dt dd", "dt dd", "dl"},
+        {"option", "option", "datalist optgroup select"},
+        {"optgroup", "option optgroup", "select"},
+        {"td th", "td th", "table tr"},
+        {"tr", "td th tr", "table tbody tfoot thead"},
+        {"tbody tfoot thead", "td th tr tbody tfoot thead", "table"}
+    };
+    for (size_t r = 0; r < sizeof(rules) / sizeof(rules[0]); r++) {
+        if (!in_list(tag, rules[r].starts)) continue;
+        for (int i = top; i > 0 && !in_list(stack[i]->tag, rules[r].within); i--)
+            if (in_list(stack[i]->tag, rules[r].closes)) top = i - 1;
+    }
+    return top;
+}
+
 eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
     if (!html || len == 0) return NULL;
     eb_dom_node_t *doc = eb_dom_create_document();
@@ -211,6 +247,8 @@ eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
     while (1) {
         eb_html_token_t token = eb_tokenizer_next(&tok);
         if (token.type == EB_TOK_EOF) break;
+        if (token.type == EB_TOK_START_TAG || token.type == EB_TOK_SELF_CLOSING_TAG)
+            stack_top = close_implied(stack, stack_top, token.tag);
         eb_dom_node_t *current = stack[stack_top];
         switch (token.type) {
             case EB_TOK_DOCTYPE: break;

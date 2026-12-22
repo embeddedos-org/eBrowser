@@ -97,6 +97,27 @@ TEST(test_tokenizer_attributes_double_quotes) {
     ASSERT(strcmp(t.attrs[1].value, "link") == 0);
 }
 
+TEST(test_omitted_end_tags) {
+    const char *html = "<ul><li>a<ul><li>a1</ul><li>b</ul>"
+                       "<div><p>one<p>two<div>three</div></div>"
+                       "<table><tr><td>1<td>2<tr><td>3</table>"
+                       "<dl><dt>t<dd>d<dt>t2</dl><select><option>x<option>y</select>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 5);
+    eb_dom_node_t *ul = doc->children[0], *div = doc->children[1], *table = doc->children[2];
+    ASSERT(ul->child_count == 2);
+    ASSERT(ul->children[0]->child_count == 2);
+    ASSERT(div->child_count == 3);
+    ASSERT(strcmp(div->children[2]->tag, "div") == 0);
+    ASSERT(table->child_count == 2);
+    ASSERT(table->children[0]->child_count == 2);
+    ASSERT(table->children[1]->child_count == 1);
+    ASSERT(doc->children[3]->child_count == 3);
+    ASSERT(doc->children[4]->child_count == 2);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_attributes_single_quotes) {
     const char *html = "<a href='https://test.org'>";
     eb_tokenizer_t tok;
@@ -469,6 +490,7 @@ int main(void) {
     RUN(test_tokenizer_doctype);
     RUN(test_tokenizer_comment);
     RUN(test_tokenizer_attributes_double_quotes);
+    RUN(test_omitted_end_tags);
     RUN(test_tokenizer_attributes_single_quotes);
     RUN(test_tokenizer_unquoted_attr_with_slash);
     RUN(test_tokenizer_unquoted_attr_then_self_closing);
