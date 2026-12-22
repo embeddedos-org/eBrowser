@@ -30,6 +30,10 @@ add_executable(test_omnibox test_omnibox.c ${CMAKE_SOURCE_DIR}/src/browser/omnib
 target_include_directories(test_omnibox PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME test_omnibox COMMAND test_omnibox)
 
+add_executable(test_http_chunked test_http_chunked.c)
+target_link_libraries(test_http_chunked PRIVATE eBrowser_network eBrowser_security)
+add_test(NAME test_http_chunked COMMAND test_http_chunked)
+
 add_executable(test_input test_input.c)
 target_link_libraries(test_input PRIVATE eBrowser_input)
 add_test(NAME test_input COMMAND test_input)

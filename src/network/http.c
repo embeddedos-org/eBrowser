@@ -2,9 +2,11 @@
 #include "eBrowser/http.h"
 #include "eBrowser/url.h"
 #include "eBrowser/tls.h"
+#include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <ctype.h>
 
 #if defined(_WIN32)
 #include <winsock2.h>
@@ -80,6 +82,43 @@ static int send_all(eb_socket_t sock, const char *data, size_t len, eb_tls_ctx_t
     return send_all_raw(sock, data, len);
 }
 
+/* True when a Transfer-Encoding header before end names "chunked". */
+static int is_chunked(const char *raw, const char *end) {
+    for (const char *line = strstr(raw, "\r\n"); line && line < end; line = strstr(line, "\r\n")) {
+        line += 2;
+        if (strncasecmp(line, "Transfer-Encoding:", 18) != 0) continue;
+        size_t len = strcspn(line, "\r\n");
+        for (size_t i = 18; i + 7 <= len; i++)
+            if (strncasecmp(line + i, "chunked", 7) == 0) return 1;
+    }
+    return 0;
+}
+
+/* Joins the chunks of body in place and returns the new length. A response that
+ * was cut off, or is malformed, gives the data up to that point. */
+static size_t decode_chunks(char *body, size_t len) {
+    size_t in = 0, out = 0;
+    while (in < len) {
+        size_t size = 0, digits = 0;
+        for (; in < len && isxdigit((unsigned char)body[in]); in++, digits++) {
+            if (size > (len >> 4)) size = len; /* larger than what is left */
+            else size = size * 16 + (size_t)(isdigit((unsigned char)body[in]) ? body[in] - '0' : tolower((unsigned char)body[in]) - 'a' + 10);
+        }
+        if (digits == 0) break;
+        while (in < len && body[in] != '\n') in++; /* chunk extensions */
+        if (in < len) in++;
+        if (size == 0) break;
+        if (size > len - in) size = len - in;
+        memmove(body + out, body + in, size);
+        out += size;
+        in += size;
+        if (in < len && body[in] == '\r') in++;
+        if (in < len && body[in] == '\n') in++;
+    }
+    body[out] = '\0';
+    return out;
+}
+
 static int recv_response(eb_socket_t sock, char **out, size_t *out_len, eb_tls_ctx_t *tls) {
 #if defined(eBrowser_PLATFORM_EOS) || defined(eBrowser_PLATFORM_WEB)
     (void)sock; (void)out; (void)out_len; (void)tls;
@@ -140,6 +179,7 @@ static int parse_response(const char *raw, size_t raw_len, eb_http_response_t *r
     resp->body_len = raw_len - (size_t)(body_start - raw);
     resp->body = (char *)malloc(resp->body_len + 1);
     if (resp->body) { memcpy(resp->body, body_start, resp->body_len); resp->body[resp->body_len] = '\0'; }
+    if (resp->body && is_chunked(raw, header_end)) resp->body_len = decode_chunks(resp->body, resp->body_len);
 
     return 0;
 }
