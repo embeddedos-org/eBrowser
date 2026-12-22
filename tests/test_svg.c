@@ -15,6 +15,14 @@ TEST(test_svg_parse_null) {
     ASSERT(eb_svg_parse(NULL, "<svg></svg>", 11) == false);
 }
 
+TEST(test_svg_comment_is_skipped) {
+    const char *s = "<svg><!-- <rect width=\"9\" height=\"9\"/> a > b <circle r=\"3\"/> --><line x2=\"5\"/></svg>";
+    static eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 1);
+    ASSERT(svg.shapes[0].type == EB_SVG_LINE);
+}
+
 TEST(test_svg_parse_rect) {
     const char *s = "<svg width=\"100\" height=\"100\"><rect x=\"10\" y=\"20\" width=\"50\" height=\"30\" fill=\"red\"/></svg>";
     eb_svg_element_t svg;
@@ -162,6 +170,7 @@ TEST(test_svg_attr_name_inside_value) {
 int main(void) {
     printf("=== SVG Parser Tests ===\n");
     RUN(test_svg_parse_null);
+    RUN(test_svg_comment_is_skipped);
     RUN(test_svg_parse_rect);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
