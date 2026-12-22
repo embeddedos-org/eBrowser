@@ -77,6 +77,55 @@ static void parse_tag_name(eb_tokenizer_t *tok, char *out, size_t max) {
     out[i] = '\0';
 }
 
+/* Writes code point cp as UTF-8 to out and returns the number of bytes. */
+static size_t put_utf8(char *out, unsigned long cp) {
+    if (cp < 0x80) { out[0] = (char)cp; return 1; }
+    if (cp < 0x800) { out[0] = (char)(0xC0 | (cp >> 6)); out[1] = (char)(0x80 | (cp & 0x3F)); return 2; }
+    if (cp < 0x10000) {
+        out[0] = (char)(0xE0 | (cp >> 12)); out[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+        out[2] = (char)(0x80 | (cp & 0x3F)); return 3;
+    }
+    out[0] = (char)(0xF0 | (cp >> 18)); out[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+    out[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); out[3] = (char)(0x80 | (cp & 0x3F)); return 4;
+}
+
+/* Decodes the character references in s in place; the result is never longer.
+ * The ';' is required, so "?a=1&copy=2" in a link stays as it is. */
+static void decode_references(char *s) {
+    static const struct { const char *name; unsigned cp; } named[] = {
+        {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''},
+        {"nbsp", 0xA0}, {"cent", 0xA2}, {"pound", 0xA3}, {"yen", 0xA5}, {"sect", 0xA7},
+        {"copy", 0xA9}, {"laquo", 0xAB}, {"reg", 0xAE}, {"deg", 0xB0}, {"para", 0xB6},
+        {"middot", 0xB7}, {"raquo", 0xBB}, {"times", 0xD7}, {"ndash", 0x2013},
+        {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"ldquo", 0x201C},
+        {"rdquo", 0x201D}, {"bull", 0x2022}, {"hellip", 0x2026}, {"euro", 0x20AC},
+        {"trade", 0x2122}, {"larr", 0x2190}, {"rarr", 0x2192}
+    };
+    char *out = s;
+    while (*s) {
+        size_t n = *s == '&' ? strcspn(s, "; \t\r\n<") : 0;
+        unsigned long cp = 0;
+        if (n > 1 && s[n] == ';') {
+            if (s[1] == '#') {
+                bool hex = s[2] == 'x' || s[2] == 'X';
+                const char *d = s + (hex ? 3 : 2);
+                size_t digits = strspn(d, hex ? "0123456789abcdefABCDEF" : "0123456789");
+                if (digits > 0 && d + digits == s + n) {
+                    cp = strtoul(d, NULL, hex ? 16 : 10);
+                    /* NUL, surrogates and values past Unicode become U+FFFD. */
+                    if (cp == 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) cp = 0xFFFD;
+                }
+            } else {
+                for (size_t i = 0; i < sizeof(named) / sizeof(named[0]); i++)
+                    if (strlen(named[i].name) == n - 1 && strncmp(s + 1, named[i].name, n - 1) == 0) cp = named[i].cp;
+            }
+        }
+        if (cp) { out += put_utf8(out, cp); s += n + 1; }
+        else *out++ = *s++;
+    }
+    *out = '\0';
+}
+
 static void parse_attr_value(eb_tokenizer_t *tok, char *out, size_t max) {
     char quote = peek(tok);
     size_t i = 0;
@@ -97,6 +146,7 @@ static void parse_attr_value(eb_tokenizer_t *tok, char *out, size_t max) {
         }
     }
     out[i] = '\0';
+    decode_references(out);
 }
 
 static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
@@ -174,6 +224,7 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
         token.text[ti++] = advance(tok);
     }
     token.text[ti] = '\0';
+    decode_references(token.text);
     return token;
 }
 
