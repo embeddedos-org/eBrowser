@@ -219,6 +219,8 @@ bool eb_dom_class_list_add(eb_dom_node_t *node, const char *cls) {
 
     const char *existing = eb_dom_get_attribute(node, "class");
     char buf[EB_DOM_MAX_ATTR_LEN] = {0};
+    /* A cut-off name would be a different class. */
+    if (strlen(cls) + (existing && existing[0] ? strlen(existing) + 1 : 0) >= sizeof(buf)) return false;
     if (existing && existing[0]) {
         snprintf(buf, sizeof(buf), "%s %s", existing, cls);
     } else {
