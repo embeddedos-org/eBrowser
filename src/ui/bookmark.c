@@ -321,6 +321,21 @@ int eb_bm_export_html(const eb_bookmark_mgr_t *bm, const char *path) {
     fprintf(f, "</DL><p>\n"); fclose(f); return bm->count;
 }
 
+/* Decodes the character references that bookmark exports use, in place. */
+static void decode_html(char *s) {
+    static const struct { const char *ref; char c; } refs[] = {
+        {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&#39;", '\''}, {"&apos;", '\''}
+    };
+    char *out = s;
+    while (*s) {
+        size_t i = 0, count = sizeof(refs) / sizeof(refs[0]);
+        while (i < count && strncmp(s, refs[i].ref, strlen(refs[i].ref)) != 0) i++;
+        if (i < count) { *out++ = refs[i].c; s += strlen(refs[i].ref); }
+        else *out++ = *s++;
+    }
+    *out = '\0';
+}
+
 int eb_bm_import_html(eb_bookmark_mgr_t *bm, const char *path) {
     if (!bm || !path) return -1;
     /* Simplified HTML bookmark import */
@@ -336,6 +351,7 @@ int eb_bm_import_html(eb_bookmark_mgr_t *bm, const char *path) {
             if (title) {
                 title++;
                 char *tend = strchr(title, '<'); if (tend) *tend = '\0';
+                decode_html(title); decode_html(href);
                 eb_bm_add(bm, title, href, 1); n++;
             }
         }

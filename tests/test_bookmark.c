@@ -46,6 +46,23 @@ TEST(test_add_folder) {
     eb_bm_destroy(&bm);
 }
 
+TEST(test_import_decodes_references) {
+    static eb_bookmark_mgr_t bm;
+    eb_bm_init(&bm);
+
+    const char *path = "test_bm_entities.tmp";
+    FILE *f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("<DT><A HREF=\"https://example.com/?a=1&amp;b=2\">R&amp;D &lt;b&gt; &quot;it&#39;s&quot; &amp;lt;</A>\n", f);
+    fclose(f);
+    int n = eb_bm_import_html(&bm, path);
+    remove(path);
+    ASSERT(n == 1);
+    eb_bookmark_t *b = &bm.items[bm.count - 1];
+    ASSERT(strcmp(b->url, "https://example.com/?a=1&b=2") == 0);
+    ASSERT(strcmp(b->title, "R&D <b> \"it's\" &lt;") == 0);
+}
+
 TEST(test_remove_bookmark) {
     static eb_bookmark_mgr_t bm;
     eb_bm_init(&bm);
@@ -495,6 +512,7 @@ int main(void) {
     RUN(test_init); RUN(test_add_bookmark); RUN(test_add_folder);
     RUN(test_remove_bookmark); RUN(test_update_bookmark);
     RUN(test_exists_url); RUN(test_search); RUN(test_get_children);
+    RUN(test_import_decodes_references);
     RUN(test_tags); RUN(test_move); RUN(test_get_nonexistent);
     RUN(test_save_load_round_trip);
     RUN(test_load_bad_line_partial); RUN(test_load_truncated);
