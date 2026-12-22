@@ -36,7 +36,8 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
         else { while (*p && *p != ';') p++; }
     }
     for (int i = 0; i < jar->count; i++) {
-        if (jar->cookies[i].valid && strcmp(jar->cookies[i].name, c.name) == 0 && strcmp(jar->cookies[i].domain, c.domain) == 0) {
+        if (jar->cookies[i].valid && strcmp(jar->cookies[i].name, c.name) == 0 && strcmp(jar->cookies[i].domain, c.domain) == 0 &&
+            strcmp(jar->cookies[i].path, c.path) == 0) {
             jar->cookies[i] = c; return true;
         }
     }

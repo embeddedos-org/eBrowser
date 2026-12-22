@@ -40,6 +40,18 @@ TEST(test_js_eval_console) {
     eb_js_deinit(&ctx);
 }
 
+TEST(test_cookie_identity_includes_the_path) {
+    static eb_cookie_jar_t jar;
+    eb_cookie_jar_init(&jar);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=root; Path=/", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=app; Path=/app", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == 2);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=app2; Path=/app", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == 2);
+    ASSERT(strcmp(jar.cookies[0].value, "root") == 0);
+    ASSERT(strcmp(jar.cookies[1].value, "app2") == 0);
+}
+
 TEST(test_js_timers) {
     eb_js_ctx_t ctx;
     eb_js_init(&ctx, NULL);
@@ -214,6 +226,7 @@ int main(void) {
     RUN(test_js_init);
     RUN(test_js_console_log);
     RUN(test_js_eval_console);
+    RUN(test_cookie_identity_includes_the_path);
     RUN(test_js_timers);
     RUN(test_cache_basic);
     RUN(test_cache_reuses_freed_slots);
