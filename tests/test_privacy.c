@@ -92,6 +92,21 @@ TEST(test_cookie_policy_block_all) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_tb_type_options) {
+    static eb_tracker_blocker_t tb;
+    eb_tb_init(&tb);
+    ASSERT(eb_tb_add_custom_filter(&tb, "||a.test^$script,image"));
+    ASSERT(eb_tb_add_custom_filter(&tb, "||b.test^$~script,~third-party"));
+    ASSERT(eb_tb_add_custom_filter(&tb, "||c.test^$domain=images.test"));
+    ASSERT(tb.filters[0].resource_types == (EB_TB_RES_SCRIPT | EB_TB_RES_IMAGE));
+    ASSERT(tb.filters[1].resource_types == (EB_TB_RES_ALL & ~EB_TB_RES_SCRIPT));
+    ASSERT(tb.filters[1].first_party_only && !tb.filters[1].third_party_only);
+    ASSERT(tb.filters[2].resource_types == EB_TB_RES_ALL);
+    ASSERT(strcmp(tb.filters[2].domain_include, "images.test") == 0);
+    ASSERT(eb_tb_should_block(&tb, "https://a.test/x.js", "https://p.test", EB_TB_RES_SCRIPT));
+    ASSERT(!eb_tb_should_block(&tb, "https://b.test/x.js", "https://b.test", EB_TB_RES_SCRIPT));
+}
+
 TEST(test_incognito_mode) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -367,6 +382,7 @@ int main(void) {
     RUN(test_incognito_mode); RUN(test_tor_mode);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
+    RUN(test_tb_type_options);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
     RUN(test_referrer_full_copies_complete_url);
     RUN(test_referrer_unknown_policy_fails_closed);
