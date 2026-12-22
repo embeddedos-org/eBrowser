@@ -50,6 +50,28 @@ TEST(test_build_simple_paragraph) {
     eb_dom_destroy(dom);
 }
 
+TEST(test_table_with_row_groups) {
+    const char *html = "<table><thead><tr><td>a</td><td>b</td></tr></thead>"
+                       "<tbody><tr><td>c</td><td>d</td></tr><tr><td>e</td><td>f</td></tr></tbody></table>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *t = root->children[0], *head = t->children[0], *body = t->children[1];
+    eb_dom_destroy(doc);
+    ASSERT(head->children[0]->height > 0);
+    ASSERT(body->children[0]->y == head->children[0]->y + head->children[0]->height);
+    ASSERT(body->children[1]->y == body->children[0]->y + body->children[0]->height);
+    ASSERT(body->children[0]->children[1]->x - body->children[0]->children[0]->x == 400);
+    ASSERT(t->height == 3 * head->children[0]->height);
+    ASSERT(body->y == body->children[0]->y && body->height == 2 * head->children[0]->height);
+}
+
 TEST(test_build_nested_divs) {
     const char *html = "<div><div><div><p>Deep</p></div></div></div>";
     eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
@@ -322,6 +344,7 @@ int main(void) {
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
+    RUN(test_table_with_row_groups);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
