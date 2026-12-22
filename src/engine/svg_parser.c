@@ -121,6 +121,7 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
     while (p < end) {
         if (*p != '<') { p++; continue; }
         p++; if (p >= end) break;
+        if (end-p>=3&&strncmp(p,"!--",3)==0) { p+=3; while(p<end&&!(end-p>=3&&strncmp(p,"-->",3)==0)) p++; continue; }
         if (*p=='/'||*p=='!') { while(p<end&&*p!='>') p++; if(p<end) p++; continue; }
         char tag[32]={0}; size_t ti=0;
         while(p<end&&ti<sizeof(tag)-1&&(isalnum((unsigned char)*p)||*p=='-'||*p=='_')) tag[ti++]=(char)tolower((unsigned char)*p++);
