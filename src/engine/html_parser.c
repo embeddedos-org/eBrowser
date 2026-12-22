@@ -103,6 +103,8 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
     while (tok->pos < tok->len && token->attr_count < EB_DOM_MAX_ATTRS) {
         skip_whitespace(tok);
         char c = peek(tok);
+        /* Only "/>" closes a tag; any other '/' between attributes is ignored. */
+        if (c == '/' && tok->pos + 1 < tok->len && tok->input[tok->pos + 1] != '>') { advance(tok); continue; }
         if (c == '>' || c == '/' || c == '\0') break;
         char name[EB_DOM_MAX_TAG_LEN] = {0};
         size_t ni = 0;
