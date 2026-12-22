@@ -76,6 +76,31 @@ TEST(test_flex_column_gap_only_between_items) {
     }
 }
 
+TEST(test_flex_justify_space_between_and_around) {
+    const char *html = "<div style=\"display:flex;width:700px;justify-content:space-between\"><i style=\"width:100px;height:10px\"></i><i style=\"width:100px;height:10px\"></i><i style=\"width:100px;height:10px\"></i></div>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *box = root->children[0];
+    ASSERT(box->child_count == 3);
+
+    ASSERT(box->children[0]->x == 0);
+    ASSERT(box->children[1]->x == 300);
+    ASSERT(box->children[2]->x == 600);
+    box->style.justify_content = EB_JUSTIFY_SPACE_AROUND;
+    eb_layout_compute(&ctx, root);
+    ASSERT(box->children[0]->x == 66);
+    ASSERT(box->children[1]->x == 299);
+    ASSERT(box->children[2]->x == 532);
+    eb_dom_destroy(doc);
+}
+
 /* The block after a column flex container starts right below its last item. */
 TEST(test_flex_column_gap_next_sibling_position) {
     const char *html =
@@ -127,6 +152,7 @@ TEST(test_flex_row_height_unchanged) {
 int main(void) {
     printf("=== Flex Layout Tests ===\n");
     RUN(test_flex_column_gap_only_between_items);
+    RUN(test_flex_justify_space_between_and_around);
     RUN(test_flex_column_gap_next_sibling_position);
     RUN(test_flex_row_height_unchanged);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
