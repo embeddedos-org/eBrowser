@@ -60,6 +60,8 @@ bool eb_cache_put(eb_cache_t *cache, const char *url, const uint8_t *data, size_
         memset(entry, 0, sizeof(*entry));
     }
     strncpy(entry->url, url, EB_CACHE_MAX_URL - 1);
+    /* A replaced entry must not keep the validator of the old body. */
+    memset(entry->etag, 0, sizeof(entry->etag));
     if (etag) strncpy(entry->etag, etag, EB_CACHE_MAX_ETAG - 1);
     entry->data = (uint8_t *)malloc(len);
     if (!entry->data) return false;
