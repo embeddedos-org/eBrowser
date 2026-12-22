@@ -121,6 +121,9 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     const char *block_tags[] = {"html","body","div","p","h1","h2","h3","h4","h5","h6","ul","ol","section","article",
         "header","footer","nav","main","aside","form","blockquote","pre","hr","figure","figcaption","details","summary","fieldset","address",NULL};
     for (int i = 0; block_tags[i]; i++) { if (strcasecmp(tag, block_tags[i]) == 0) { s.display = EB_DISPLAY_BLOCK; break; } }
+    /* Never rendered (HTML standard, "Hidden elements"). */
+    const char *hidden_tags[] = {"head","title","meta","link","base","script","style","template","noembed","noframes","datalist","param","source","track","area",NULL};
+    for (int i = 0; hidden_tags[i]; i++) { if (strcasecmp(tag, hidden_tags[i]) == 0) { s.display = EB_DISPLAY_NONE; return s; } }
     if (strcasecmp(tag,"li")==0) { s.display=EB_DISPLAY_LIST_ITEM; s.margin.left=40; s.list_style=EB_LIST_STYLE_DISC; }
     else if (strcasecmp(tag,"table")==0) { s.display=EB_DISPLAY_TABLE; s.border_width=1; }
     else if (strcasecmp(tag,"tr")==0) { s.display=EB_DISPLAY_TABLE_ROW; }
