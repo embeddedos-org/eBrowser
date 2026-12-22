@@ -232,7 +232,7 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
         while (pos < len && isspace((unsigned char)css[pos])) pos++;
         if (pos >= len) break;
         if (css[pos]=='/'&&pos+1<len&&css[pos+1]=='*') { pos+=2; while (pos+1<len&&!(css[pos]=='*'&&css[pos+1]=='/')) pos++; if (pos+1<len) pos+=2; continue; }
-        if (css[pos]=='@') { while (pos<len&&css[pos]!='{') pos++; if (pos<len) { pos++; int depth=1; while (pos<len&&depth>0) { if (css[pos]=='{') depth++; else if (css[pos]=='}') depth--; pos++; } } continue; }
+        if (css[pos]=='@') { while (pos<len&&css[pos]!='{'&&css[pos]!=';') pos++; if (pos<len&&css[pos]==';') { pos++; continue; } /* @import, @charset */ if (pos<len) { pos++; int depth=1; while (pos<len&&depth>0) { if (css[pos]=='{') depth++; else if (css[pos]=='}') depth--; pos++; } } continue; }
         char sel[EB_CSS_MAX_SELECTOR]={0}; size_t si=0;
         while (pos<len&&css[pos]!='{'&&si<EB_CSS_MAX_SELECTOR-1) sel[si++]=css[pos++];
         sel[si]='\0'; trim(sel); if (pos>=len||css[pos]!='{') break; pos++;
