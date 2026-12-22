@@ -23,6 +23,21 @@ TEST(test_js_init) {
     ASSERT(!ctx.initialized);
 }
 
+static bool failing_init(void *user_data) { (void)user_data; return false; }
+TEST(test_plugin_init_failure) {
+    static eb_plugin_manager_t mgr;
+    eb_plugin_t p;
+    memset(&p, 0, sizeof(p));
+    strcpy(p.name, "broken");
+    p.init = failing_init;
+    eb_plugin_manager_init(&mgr);
+    ASSERT(!eb_plugin_register(&mgr, &p));
+    ASSERT(mgr.count == 0);
+    ASSERT(eb_plugin_find(&mgr, "broken") == NULL);
+    p.init = NULL;
+    ASSERT(eb_plugin_register(&mgr, &p));
+}
+
 TEST(test_js_console_log) {
     eb_js_ctx_t ctx;
     eb_js_init(&ctx, NULL);
@@ -211,6 +226,7 @@ TEST(test_permissions) {
 
 int main(void) {
     printf("=== Phase 2-7 Module Tests ===\n");
+    RUN(test_plugin_init_failure);
     RUN(test_js_init);
     RUN(test_js_console_log);
     RUN(test_js_eval_console);
