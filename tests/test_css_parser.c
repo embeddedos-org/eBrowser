@@ -55,6 +55,20 @@ TEST(test_color_transparent) {
     ASSERT(c.a == 0);
 }
 
+TEST(test_important_declarations) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p { color: red !important; display: none ! IMPORTANT; } #x { color: blue; display: block; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "p", "x", NULL);
+    ASSERT(s.color.r == 255 && s.color.b == 0);
+    ASSERT(s.display == EB_DISPLAY_NONE);
+    s = eb_css_default_style("p");
+    eb_css_apply_inline_style(&s, "color: green !important");
+    ASSERT(s.color.g == 128);
+}
+
 TEST(test_color_rgb_function) {
     eb_color_t c = eb_css_parse_color("rgb(100,200,50)");
     ASSERT(c.r == 100 && c.g == 200 && c.b == 50);
@@ -461,6 +475,7 @@ int main(void) {
     RUN(test_hex_3digit);
     RUN(test_named_colors);
     RUN(test_color_transparent);
+    RUN(test_important_declarations);
     RUN(test_color_rgb_function);
     RUN(test_color_null);
     RUN(test_color_whitespace);

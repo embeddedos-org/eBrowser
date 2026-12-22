@@ -148,6 +148,21 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+/* True if value ends in "!important". The value without it is copied to out,
+ * which holds EB_CSS_MAX_VALUE characters. */
+static bool split_important(const char *value, char *out) {
+    strncpy(out, value, EB_CSS_MAX_VALUE - 1);
+    out[EB_CSS_MAX_VALUE - 1] = '\0';
+    char *bang = strrchr(out, '!');
+    if (!bang) return false;
+    const char *word = bang + 1;
+    while (isspace((unsigned char)*word)) word++;
+    if (strcasecmp(word, "important") != 0) return false;
+    *bang = '\0';
+    trim(out);
+    return true;
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -302,7 +317,16 @@ eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
     for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
     qsort(matches,(size_t)match_count,sizeof(eb_rule_match_t),compare_matches);
-    for (int m=0; m<match_count; m++) { const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index]; for (int j=0; j<rule->prop_count; j++) apply_property(&s,rule->properties[j].name,rule->properties[j].value); }
+    /* Important declarations win over all normal ones, so they go second. */
+    for (int pass=0; pass<2; pass++) {
+        for (int m=0; m<match_count; m++) {
+            const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index];
+            for (int j=0; j<rule->prop_count; j++) {
+                char value[EB_CSS_MAX_VALUE];
+                if (split_important(rule->properties[j].value,value)==(pass==1)) apply_property(&s,rule->properties[j].name,value);
+            }
+        }
+    }
     return s;
 }
 
@@ -332,6 +356,7 @@ void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_cs
         char name[EB_CSS_MAX_VALUE]={0}; strncpy(name,ns,EB_CSS_MAX_VALUE-1); trim(name); p++;
         while (*p&&isspace((unsigned char)*p)) p++; char *vs=p; while (*p&&*p!=';') p++; if (*p) { *p='\0'; p++; }
         char value[EB_CSS_MAX_VALUE]={0}; strncpy(value,vs,EB_CSS_MAX_VALUE-1); trim(value);
-        if (name[0]&&value[0]) apply_property(style,name,value);
+        char plain[EB_CSS_MAX_VALUE]; split_important(value,plain);
+        if (name[0]&&plain[0]) apply_property(style,name,plain);
     }
 }
