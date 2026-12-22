@@ -45,6 +45,8 @@ eb_store_status_t eb_store_put(eb_secure_store_t *store, const char *key,
     if (!store || !key || !value) return EB_STORE_ERR_INVALID;
     if (store->locked) return EB_STORE_ERR_LOCKED;
     if (value_len > EB_STORE_MAX_VALUE - 32) return EB_STORE_ERR_INVALID;
+    /* A cut-off key is never found again, and could be the name of another entry. */
+    if (strlen(key) >= EB_STORE_MAX_KEY) return EB_STORE_ERR_INVALID;
 
     int idx = find_entry(store, key);
     if (idx < 0) {
