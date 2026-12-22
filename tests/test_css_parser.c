@@ -65,6 +65,19 @@ TEST(test_color_null) {
     ASSERT(c.r == 0 && c.g == 0 && c.b == 0);
 }
 
+TEST(test_length_units) {
+    ASSERT(eb_css_parse_length("12pt") == 16);
+    ASSERT(eb_css_parse_length("1in") == 96);
+    ASSERT(eb_css_parse_length("2.54cm") == 96);
+    ASSERT(eb_css_parse_length("25.4MM") == 96);
+    ASSERT(eb_css_parse_length("1pc") == 16);
+    ASSERT(eb_css_parse_length("1.5rem") == 24);
+    ASSERT(eb_css_parse_length("-3pt") == -4);
+    ASSERT(eb_css_parse_length("10px") == 10);
+    ASSERT(eb_css_parse_length(" 7") == 7);
+    ASSERT(eb_css_parse_length("auto") == 0);
+}
+
 TEST(test_color_whitespace) {
     eb_color_t c = eb_css_parse_color("  #ff0000  ");
     ASSERT(c.r == 255 && c.g == 0 && c.b == 0);
@@ -463,6 +476,7 @@ int main(void) {
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
     RUN(test_color_null);
+    RUN(test_length_units);
     RUN(test_color_whitespace);
     RUN(test_parse_length_px);
     RUN(test_parse_length_plain);

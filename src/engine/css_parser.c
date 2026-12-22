@@ -89,7 +89,31 @@ static eb_color_t background_shorthand_color(const char *value) {
     return none;
 }
 
-int eb_css_parse_length(const char *str) { if (!str) return 0; while (isspace((unsigned char)*str)) str++; return atoi(str); }
+/* A CSS length in pixels. Units with a fixed ratio to px are converted (96px to
+ * the inch; 1rem is the 16px default root size). px, no unit, and the units that
+ * need more context (em, %, vw) keep their number as it is, cut to an integer. */
+int eb_css_parse_length(const char *str) {
+    static const struct { const char *unit; double px; } units[] = {
+        {"pt",96.0/72.0},{"pc",16.0},{"in",96.0},{"cm",96.0/2.54},{"mm",96.0/25.4},{"q",96.0/101.6},{"rem",16.0}
+    };
+    if (!str) return 0;
+    while (isspace((unsigned char)*str)) str++;
+    const char *p = str;
+    if (*p=='+'||*p=='-') p++;
+    size_t digits = strspn(p,"0123456789.");
+    if (digits==0||digits>31) return atoi(str);
+    char num[34]; size_t n = (size_t)(p-str)+digits;
+    memcpy(num,str,n); num[n]='\0';
+    p += digits;
+    size_t ulen = 0; while (isalpha((unsigned char)p[ulen])) ulen++;
+    for (size_t i = 0; i < sizeof(units)/sizeof(units[0]); i++) {
+        if (strlen(units[i].unit)==ulen&&strncasecmp(p,units[i].unit,ulen)==0) {
+            double v = atof(num)*units[i].px;
+            return (int)(v<0?v-0.5:v+0.5);
+        }
+    }
+    return atoi(str);
+}
 
 int eb_css_compute_specificity(const char *selector) {
     if (!selector) return 0;
