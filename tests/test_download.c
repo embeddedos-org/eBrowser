@@ -38,6 +38,13 @@ TEST(test_name_ignores_fragment) {
     ASSERT(strcmp(name_for("https://example.com/files/report.pdf#page=3"), "report.pdf") == 0);
 }
 
+TEST(test_url_without_path) {
+    ASSERT(strcmp(name_for("https://example.com"), "download") == 0);
+    ASSERT(strcmp(name_for("https://example.com?file=a"), "download") == 0);
+    ASSERT(strcmp(name_for("https://example.com/a.com"), "a.com") == 0);
+    ASSERT(strcmp(name_for("example.com/b.zip?u=http://x"), "b.zip") == 0);
+}
+
 TEST(test_slash_in_query_does_not_start_a_segment) {
     ASSERT(strcmp(name_for("https://example.com/get/archive.zip?next=/home/index.html"), "archive.zip") == 0);
 }
@@ -60,6 +67,7 @@ int main(void) {
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
     RUN(test_trailing_slash_falls_back_to_download); RUN(test_explicit_filename_is_kept);
+    RUN(test_url_without_path);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
