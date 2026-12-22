@@ -15,6 +15,17 @@ TEST(test_default_port_http) { ASSERT(eb_url_default_port("http") == 80); }
 TEST(test_default_port_https) { ASSERT(eb_url_default_port("https") == 443); }
 TEST(test_default_port_ftp) { ASSERT(eb_url_default_port("ftp") == 21); }
 TEST(test_default_port_unknown) { ASSERT(eb_url_default_port("ws") == 80); }
+TEST(test_port_range_and_empty_port) {
+    eb_url_t u;
+    ASSERT(eb_url_parse("https://example.com:/x", &u));
+    ASSERT(u.port == 443);
+    ASSERT(strcmp(u.path, "/x") == 0);
+    ASSERT(!eb_url_parse("http://example.com:99999/", &u));
+    ASSERT(!eb_url_parse("http://example.com:4294967376/", &u));
+    ASSERT(eb_url_parse("http://example.com:65535/", &u));
+    ASSERT(u.port == 65535);
+}
+
 TEST(test_default_port_null) { ASSERT(eb_url_default_port(NULL) == 80); }
 
 // --- URL Parsing ---
@@ -305,6 +316,7 @@ int main(void) {
     RUN(test_default_port_https);
     RUN(test_default_port_ftp);
     RUN(test_default_port_unknown);
+    RUN(test_port_range_and_empty_port);
     RUN(test_default_port_null);
     RUN(test_parse_full_url);
     RUN(test_parse_http_simple);
