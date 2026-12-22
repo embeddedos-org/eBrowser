@@ -327,7 +327,7 @@ int eb_bm_import_html(eb_bookmark_mgr_t *bm, const char *path) {
     FILE *f = fopen(path, "r"); if (!f) return -1;
     char line[4096]; int n = 0;
     while (fgets(line, sizeof(line), f)) {
-        char *href = strstr(line, "HREF=\"");
+        char *href = strcasestr(line, "HREF=\""); /* HTML is case-insensitive */
         if (href) {
             href += 6;
             char *end = strchr(href, '"'); if (!end) continue;

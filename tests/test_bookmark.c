@@ -58,6 +58,21 @@ TEST(test_remove_bookmark) {
     eb_bm_destroy(&bm);
 }
 
+TEST(test_import_lowercase_href) {
+    static eb_bookmark_mgr_t bm;
+    eb_bm_init(&bm);
+
+    const char *path = "test_bm_lower.tmp";
+    FILE *f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("<dt><a href=\"https://example.com/\">Example</a>\n", f);
+    fclose(f);
+    int n = eb_bm_import_html(&bm, path);
+    remove(path);
+    ASSERT(n == 1);
+    ASSERT(eb_bm_exists_url(&bm, "https://example.com/"));
+}
+
 TEST(test_update_bookmark) {
     static eb_bookmark_mgr_t bm;
     eb_bm_init(&bm);
@@ -496,6 +511,7 @@ int main(void) {
     RUN(test_remove_bookmark); RUN(test_update_bookmark);
     RUN(test_exists_url); RUN(test_search); RUN(test_get_children);
     RUN(test_tags); RUN(test_move); RUN(test_get_nonexistent);
+    RUN(test_import_lowercase_href);
     RUN(test_save_load_round_trip);
     RUN(test_load_bad_line_partial); RUN(test_load_truncated);
     RUN(test_load_duplicate_blank_record); RUN(test_load_bad_header);
