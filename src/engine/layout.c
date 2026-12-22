@@ -109,8 +109,15 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
     if (!is_col && s->justify_content == EB_JUSTIFY_CENTER) cx = ix + rem / 2;
     else if (!is_col && s->justify_content == EB_JUSTIFY_FLEX_END) cx = ix + rem;
     int max_cross = 0, placed = 0;
+    bool reversed = s->flex_direction == EB_FLEX_DIRECTION_ROW_REVERSE;
+    /* The main axis of row-reverse starts at the right edge, so flex-start and
+     * flex-end change sides. */
+    if (reversed) {
+        if (s->justify_content == EB_JUSTIFY_FLEX_START && total_grow == 0) cx = ix + rem;
+        else if (s->justify_content == EB_JUSTIFY_FLEX_END) cx = ix;
+    }
     for (int i = 0; i < box->child_count; i++) {
-        eb_layout_box_t *ch = box->children[i]; if (!ch) continue;
+        eb_layout_box_t *ch = box->children[reversed ? box->child_count - 1 - i : i]; if (!ch) continue;
         int w = ch->style.width_auto ? (ch->style.font_size * 8) : ch->style.width;
         if (ch->style.flex_grow > 0 && total_grow > 0 && !is_col) w += (rem * ch->style.flex_grow) / total_grow;
         int h = ch->style.height_auto ? (ch->style.font_size + 4) : ch->style.height;
