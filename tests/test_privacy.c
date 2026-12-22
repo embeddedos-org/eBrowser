@@ -84,6 +84,22 @@ TEST(test_cookie_policy_block_third_party) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_tb_crlf_filter_list) {
+    static eb_tracker_blocker_t tb;
+    const char *path = "test_tb_crlf.tmp";
+    FILE *f = fopen(path, "wb");
+    ASSERT(f != NULL);
+    fputs("! list\r\n\r\n||a.test\r\n||b.test^\r\nc.test##.ad\r\n", f);
+    fclose(f);
+    eb_tb_init(&tb);
+    int n = eb_tb_load_filterlist(&tb, path);
+    remove(path);
+    ASSERT(n == 3);
+    ASSERT(strcmp(tb.filters[0].pattern, "||a.test") == 0);
+    ASSERT(strcmp(tb.cosmetics[0].selector, ".ad") == 0);
+    ASSERT(eb_tb_should_block(&tb, "https://a.test/x.js", "https://p.test", EB_TB_RES_SCRIPT));
+}
+
 TEST(test_cookie_policy_block_all) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -366,6 +382,7 @@ int main(void) {
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
+    RUN(test_tb_crlf_filter_list);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
     RUN(test_referrer_full_copies_complete_url);
