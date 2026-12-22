@@ -20,6 +20,23 @@ TEST(test_layout_init_800x480) {
     ASSERT(ctx.box_count == 0);
 }
 
+TEST(test_head_script_and_style_have_no_boxes) {
+    const char *html = "<html><head><title>T</title><style>p{color:red}</style></head>"
+                       "<body><script>var x;</script><p>Hi</p></body></html>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    ASSERT(eb_layout_build(&ctx, doc, &ss) != NULL);
+    eb_dom_destroy(doc);
+    ASSERT(eb_css_default_style("title").display == EB_DISPLAY_NONE);
+    ASSERT(eb_css_default_style("script").display == EB_DISPLAY_NONE);
+    ASSERT(eb_css_default_style("STYLE").display == EB_DISPLAY_NONE);
+    ASSERT(eb_css_default_style("p").display == EB_DISPLAY_BLOCK);
+}
+
 TEST(test_layout_init_320x240) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 320, 240);
@@ -319,6 +336,7 @@ TEST(test_table_row_height_uses_tallest_padded_cell) {
 int main(void) {
     printf("=== Layout Engine Tests ===\n");
     RUN(test_layout_init_800x480);
+    RUN(test_head_script_and_style_have_no_boxes);
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
