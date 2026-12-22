@@ -91,10 +91,18 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
     *count = 0;
     const char *p = d, *end = d + strlen(d);
     int cx = 0, cy = 0;
+    char last = 0;
     while (p < end && *count < max) {
         skip_ws(&p, end); if (p >= end) break;
+        /* Coordinates without a command repeat the last one; after a move they
+         * are lines (SVG 1.1, 8.3.2). */
         char cmd = *p;
-        if (isalpha((unsigned char)cmd)) p++; else cmd = 'L';
+        if (isalpha((unsigned char)cmd)) p++;
+        else if (last == 'M') cmd = 'L';
+        else if (last == 'm') cmd = 'l';
+        else if (last && last != 'Z' && last != 'z') cmd = last;
+        else cmd = 'L';
+        last = cmd;
         skip_ws(&p, end);
         switch (cmd) {
             case 'M': cx=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; cy=parse_int(&p,end); break;
