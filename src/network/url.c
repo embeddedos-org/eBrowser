@@ -137,6 +137,15 @@ bool eb_url_resolve(const eb_url_t *base, const char *relative, eb_url_t *out) {
 
     if (strstr(relative, "://")) return eb_url_parse(relative, out);
 
+    /* A reference with its own scheme ("mailto:a@b.c", "tel:123") is not
+     * relative. It has no host, so eb_url_t cannot hold it: report failure
+     * instead of requesting it as a path of the current site. */
+    if (isalpha((unsigned char)relative[0])) {
+        const char *s = relative;
+        while (isalnum((unsigned char)*s) || *s == '+' || *s == '-' || *s == '.') s++;
+        if (*s == ':') return false;
+    }
+
     /* "//host/path": a new host, same scheme. */
     if (relative[0] == '/' && relative[1] == '/') {
         char full[EB_URL_MAX_FULL];

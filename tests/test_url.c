@@ -19,6 +19,19 @@ TEST(test_default_port_null) { ASSERT(eb_url_default_port(NULL) == 80); }
 
 // --- URL Parsing ---
 
+TEST(test_resolve_rejects_opaque_schemes) {
+    eb_url_t base, u;
+    ASSERT(eb_url_parse("https://example.com/a/b", &base));
+    ASSERT(!eb_url_resolve(&base, "mailto:me@example.com", &u));
+    ASSERT(!eb_url_resolve(&base, "tel:+123", &u));
+    ASSERT(!eb_url_resolve(&base, "javascript:void(0)", &u));
+    /* A ':' after the first segment is part of a path. */
+    ASSERT(eb_url_resolve(&base, "c/d:e", &u));
+    ASSERT(strcmp(u.path, "/a/c/d:e") == 0);
+    ASSERT(eb_url_resolve(&base, "?t=10:30", &u));
+    ASSERT(strcmp(u.query, "t=10:30") == 0);
+}
+
 TEST(test_parse_full_url) {
     eb_url_t u;
     ASSERT(eb_url_parse("https://example.com:8080/path/page?q=1&r=2#section", &u));
@@ -306,6 +319,7 @@ int main(void) {
     RUN(test_default_port_ftp);
     RUN(test_default_port_unknown);
     RUN(test_default_port_null);
+    RUN(test_resolve_rejects_opaque_schemes);
     RUN(test_parse_full_url);
     RUN(test_parse_http_simple);
     RUN(test_parse_https_default_port);
