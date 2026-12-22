@@ -78,6 +78,19 @@ TEST(test_parse_length_px) {
     ASSERT(eb_css_parse_length("0px") == 0);
 }
 
+TEST(test_comments_inside_rules) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p /* sel */ { /* a */ color: red; /* b: c; } */ font-size: 20px /* c */; } h1 { color: /* d */ blue }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 2);
+    eb_computed_style_t p = eb_css_resolve_style(&ss, "p", NULL, NULL);
+    ASSERT(p.color.r == 255);
+    ASSERT(p.font_size == 20);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.b == 255);
+}
+
 TEST(test_parse_length_plain) {
     ASSERT(eb_css_parse_length("42") == 42);
     ASSERT(eb_css_parse_length("0") == 0);
@@ -465,6 +478,7 @@ int main(void) {
     RUN(test_color_null);
     RUN(test_color_whitespace);
     RUN(test_parse_length_px);
+    RUN(test_comments_inside_rules);
     RUN(test_parse_length_plain);
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);

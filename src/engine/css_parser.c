@@ -225,8 +225,37 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"gap")==0) s->gap=eb_css_parse_length(value);
 }
 
+/* Copies css with every comment replaced by a space; comment openers inside
+ * quotes are text. The caller frees the result. */
+static char *strip_comments(const char *css, size_t len, size_t *out_len) {
+    char *out = (char *)malloc(len + 1);
+    if (!out) return NULL;
+    size_t n = 0;
+    char quote = 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = css[i];
+        if (quote) {
+            if (c == quote || c == '\n') quote = 0;
+        } else if (c == '"' || c == '\'') {
+            quote = c;
+        } else if (c == '/' && i + 1 < len && css[i + 1] == '*') {
+            i += 2;
+            while (i < len && !(css[i] == '*' && i + 1 < len && css[i + 1] == '/')) i++;
+            i++; /* on the closing '/', or past the end */
+            c = ' ';
+        }
+        out[n++] = c;
+    }
+    out[n] = '\0';
+    *out_len = n;
+    return out;
+}
+
 bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
     if (!ss||!css||len==0) return false;
+    char *clean = strip_comments(css, len, &len);
+    if (!clean) return false;
+    css = clean;
     size_t pos = 0;
     while (pos < len && ss->rule_count < EB_CSS_MAX_RULES) {
         while (pos < len && isspace((unsigned char)css[pos])) pos++;
@@ -253,6 +282,7 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
         if (pos<len&&css[pos]=='}') pos++;
         ss->rule_count++;
     }
+    free(clean);
     return true;
 }
 
