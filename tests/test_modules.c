@@ -166,6 +166,18 @@ static bool test_plugin_init_called = false;
 static bool test_plugin_init_fn(void *ud) { (void)ud; test_plugin_init_called = true; return true; }
 static bool test_plugin_hook_fn(eb_plugin_hook_t hook, const eb_plugin_event_t *ev, void *ud) { (void)hook; (void)ev; (void)ud; return true; }
 
+TEST(test_cache_replace_clears_etag) {
+    static eb_cache_t cache;
+    eb_cache_init(&cache, 1024);
+    ASSERT(eb_cache_put(&cache, "https://a.test/", (const uint8_t *)"old", 3, "\"v1\"", 0));
+    ASSERT(eb_cache_put(&cache, "https://a.test/", (const uint8_t *)"new", 3, NULL, 0));
+    eb_cache_entry_t *e = eb_cache_get(&cache, "https://a.test/");
+    ASSERT(e != NULL);
+    ASSERT(memcmp(e->data, "new", 3) == 0);
+    ASSERT(e->etag[0] == '\0');
+    eb_cache_clear(&cache);
+}
+
 TEST(test_plugin_system) {
     eb_plugin_manager_t mgr;
     eb_plugin_manager_init(&mgr);
@@ -221,6 +233,7 @@ int main(void) {
     RUN(test_cookies_set);
     RUN(test_logger);
     RUN(test_metrics);
+    RUN(test_cache_replace_clears_etag);
     RUN(test_plugin_system);
     RUN(test_permissions);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
