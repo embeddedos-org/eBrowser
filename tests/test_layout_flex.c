@@ -100,6 +100,30 @@ TEST(test_flex_column_gap_next_sibling_position) {
     eb_dom_destroy(dom);
 }
 
+TEST(test_flex_row_reverse) {
+    const char *html = "<div style=\"display:flex;width:400px;flex-direction:row-reverse\"><i style=\"width:100px;height:10px\"></i><i style=\"width:100px;height:10px\"></i><i style=\"width:100px;height:10px\"></i></div>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *box = root->children[0];
+    ASSERT(box->child_count == 3);
+
+    ASSERT(box->children[0]->x == 300);
+    ASSERT(box->children[1]->x == 200);
+    ASSERT(box->children[2]->x == 100);
+    box->style.justify_content = EB_JUSTIFY_FLEX_END;
+    eb_layout_compute(&ctx, root);
+    ASSERT(box->children[0]->x == 200);
+    ASSERT(box->children[2]->x == 0);
+    eb_dom_destroy(doc);
+}
+
 /* Row containers are unchanged: still as tall as the tallest item. */
 TEST(test_flex_row_height_unchanged) {
     const char *html =
@@ -128,6 +152,7 @@ int main(void) {
     printf("=== Flex Layout Tests ===\n");
     RUN(test_flex_column_gap_only_between_items);
     RUN(test_flex_column_gap_next_sibling_position);
+    RUN(test_flex_row_reverse);
     RUN(test_flex_row_height_unchanged);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
