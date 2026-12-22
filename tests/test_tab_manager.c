@@ -35,6 +35,21 @@ TEST(test_new_tab) {
     eb_tabmgr_destroy(&tm);
 }
 
+TEST(test_reopen_with_a_full_tab_table) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+
+    eb_tabmgr_close(&tm, eb_tabmgr_new(&tm, "https://example.com", false));
+    ASSERT(tm.closed_count == 1);
+    while (tm.tab_count < EB_TAB_MAX) eb_tabmgr_new(&tm, "about:blank", false);
+    ASSERT(eb_tabmgr_reopen_closed(&tm) == -1);
+    ASSERT(tm.closed_count == 1);
+    tm.tab_count--;
+    int id = eb_tabmgr_reopen_closed(&tm);
+    ASSERT(id > 0);
+    ASSERT(strcmp(eb_tabmgr_get(&tm, id)->url, "https://example.com") == 0);
+}
+
 TEST(test_new_tab_default_url) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -449,6 +464,7 @@ int main(void) {
     printf("=== Tab Manager Tests ===\n");
     RUN(test_init); RUN(test_new_tab); RUN(test_new_tab_default_url);
     RUN(test_incognito_tab); RUN(test_multiple_tabs); RUN(test_switch_tab);
+    RUN(test_reopen_with_a_full_tab_table);
     RUN(test_close_tab); RUN(test_close_last_tab_creates_new);
     RUN(test_close_tab_before_active_keeps_active);
     RUN(test_close_tab_after_active_keeps_active);
