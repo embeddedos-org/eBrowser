@@ -54,6 +54,23 @@ TEST(test_svg_parse_ellipse) {
     ASSERT(svg.shapes[0].data.ellipse.ry == 30);
 }
 
+TEST(test_svg_path_curves_go_to_the_end_point) {
+    const char *s = "<svg><path d=\"M10 10C1 2 3 4 50 60L7 8\"/><path d=\"M10 10q1,2 5,5t3 3a9 9 0 01 4 4z\"/></svg>";
+    static eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 2);
+    eb_svg_point_t *p = svg.shapes[0].data.path.points;
+    ASSERT(svg.shapes[0].data.path.count == 3);
+    ASSERT(p[1].x == 50 && p[1].y == 60);
+    ASSERT(p[2].x == 7 && p[2].y == 8);
+    p = svg.shapes[1].data.path.points;
+    ASSERT(svg.shapes[1].data.path.count == 5);
+    ASSERT(p[1].x == 15 && p[1].y == 15);
+    ASSERT(p[2].x == 18 && p[2].y == 18);
+    ASSERT(p[3].x == 22 && p[3].y == 22);
+    ASSERT(p[4].x == 10 && p[4].y == 10);
+}
+
 TEST(test_svg_parse_line) {
     const char *s = "<svg><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"black\"/></svg>";
     eb_svg_element_t svg;
@@ -165,6 +182,7 @@ int main(void) {
     RUN(test_svg_parse_rect);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
+    RUN(test_svg_path_curves_go_to_the_end_point);
     RUN(test_svg_parse_line);
     RUN(test_svg_parse_polyline);
     RUN(test_svg_parse_path_basic);
