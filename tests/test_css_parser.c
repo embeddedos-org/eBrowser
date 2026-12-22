@@ -105,6 +105,18 @@ TEST(test_default_block_elements) {
     ASSERT(eb_css_default_style("table").display == EB_DISPLAY_TABLE);
 }
 
+TEST(test_declaration_without_colon) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p { color red; font-size: 20px;; color: blue; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rules[0].prop_count == 2);
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "p", NULL, NULL);
+    ASSERT(s.font_size == 20);
+    ASSERT(s.color.b == 255);
+}
+
 TEST(test_default_inline_elements) {
     const char *inl[] = {"span","a","b","strong","i","em","u","code","small",NULL};
     for (int i = 0; inl[i]; i++) {
@@ -469,6 +481,7 @@ int main(void) {
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);
     RUN(test_default_block_elements);
+    RUN(test_declaration_without_colon);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);
     RUN(test_default_heading_bold);

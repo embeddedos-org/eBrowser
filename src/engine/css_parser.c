@@ -243,7 +243,8 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
             while (pos<len&&isspace((unsigned char)css[pos])) pos++;
             if (pos>=len||css[pos]=='}') break;
             char name[EB_CSS_MAX_VALUE]={0}; size_t ni=0;
-            while (pos<len&&css[pos]!=':'&&css[pos]!='}'&&ni<EB_CSS_MAX_VALUE-1) name[ni++]=css[pos++];
+            while (pos<len&&css[pos]!=':'&&css[pos]!=';'&&css[pos]!='}'&&ni<EB_CSS_MAX_VALUE-1) name[ni++]=css[pos++];
+            if (pos<len&&css[pos]==';') { pos++; continue; } /* no value: invalid, or an extra ';' */
             name[ni]='\0'; trim(name); if (pos>=len||css[pos]!=':') break; pos++;
             char value[EB_CSS_MAX_VALUE]={0}; size_t vi=0;
             while (pos<len&&css[pos]!=';'&&css[pos]!='}'&&vi<EB_CSS_MAX_VALUE-1) value[vi++]=css[pos++];
