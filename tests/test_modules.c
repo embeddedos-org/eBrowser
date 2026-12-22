@@ -67,6 +67,19 @@ TEST(test_cache_basic) {
     eb_cache_clear(&cache);
 }
 
+TEST(test_cookie_max_age_zero_deletes) {
+    static eb_cookie_jar_t jar;
+    char out[256];
+    eb_cookie_jar_init(&jar);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "sid=1", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "sid=; Max-Age=0", "example.com"));
+    ASSERT(eb_cookie_jar_get_for_url(&jar, "https://example.com/", true, out, sizeof(out)) == 0);
+    eb_cookie_jar_purge_expired(&jar);
+    ASSERT(eb_cookie_jar_count(&jar) == 0);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "keep=1; Max-Age=60", "example.com"));
+    ASSERT(eb_cookie_jar_get_for_url(&jar, "https://example.com/", true, out, sizeof(out)) == 1);
+}
+
 TEST(test_cache_reuses_freed_slots) {
     /* Fill every slot, then drop every entry: the cache is empty again, so a
      * new URL must be cached. Before the fix the freed slots were never
@@ -216,6 +229,7 @@ int main(void) {
     RUN(test_js_eval_console);
     RUN(test_js_timers);
     RUN(test_cache_basic);
+    RUN(test_cookie_max_age_zero_deletes);
     RUN(test_cache_reuses_freed_slots);
     RUN(test_cookies_basic);
     RUN(test_cookies_set);
