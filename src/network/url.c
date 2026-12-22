@@ -40,6 +40,8 @@ bool eb_url_parse(const char *url_str, eb_url_t *out) {
     size_t hlen = (size_t)(host_end - p);
     if (hlen >= EB_URL_MAX_HOST) hlen = EB_URL_MAX_HOST - 1;
     strncpy(out->host, p, hlen);
+    /* Hosts are case-insensitive (RFC 3986 3.2.2): keep one form of each. */
+    for (char *h = out->host; *h; h++) *h = (char)tolower((unsigned char)*h);
     p = host_end;
 
     if (*p == ':') {
