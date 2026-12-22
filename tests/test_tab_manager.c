@@ -80,6 +80,21 @@ TEST(test_switch_tab) {
     eb_tabmgr_destroy(&tm);
 }
 
+TEST(test_duplicate_keeps_zoom_and_mute) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+
+    int a = eb_tabmgr_new(&tm, "https://a.test", false);
+    eb_tabmgr_set_zoom(&tm, a, 150);
+    eb_tabmgr_mute(&tm, a, true);
+    int b = eb_tabmgr_duplicate(&tm, a);
+    ASSERT(b > 0 && b != a);
+    ASSERT(eb_tabmgr_get(&tm, b)->zoom_percent == 150);
+    ASSERT(eb_tabmgr_get(&tm, b)->muted);
+    while (tm.tab_count < EB_TAB_MAX) eb_tabmgr_new(&tm, NULL, false);
+    ASSERT(eb_tabmgr_duplicate(&tm, a) == -1);
+}
+
 TEST(test_close_tab) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -453,6 +468,7 @@ int main(void) {
     RUN(test_close_tab_before_active_keeps_active);
     RUN(test_close_tab_after_active_keeps_active);
     RUN(test_close_active_tab_activates_right_neighbour);
+    RUN(test_duplicate_keeps_zoom_and_mute);
     RUN(test_close_saves_to_recently_closed); RUN(test_reopen_closed);
     RUN(test_duplicate_tab); RUN(test_pin_tab); RUN(test_mute_tab);
     RUN(test_zoom); RUN(test_tab_groups); RUN(test_group_collapse);
