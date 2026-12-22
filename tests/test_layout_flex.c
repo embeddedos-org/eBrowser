@@ -20,6 +20,35 @@ static eb_layout_box_t *nth_box(eb_layout_context_t *ctx, const char *tag, int n
     return NULL;
 }
 
+TEST(test_flex_align_items) {
+    const char *html = "<div style=\"display:flex;align-items:center\"><i style=\"width:100px;height:100px\"></i><i style=\"width:100px;height:40px\"><b>x</b></i></div>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *box = root->children[0];
+    ASSERT(box->child_count == 2);
+
+    eb_layout_box_t *tall = box->children[0], *low = box->children[1];
+    ASSERT(low->y - tall->y == 30);
+    ASSERT(low->children[0]->y == low->y);
+    ASSERT(box->height == 100);
+    box->style.align_items = EB_ALIGN_FLEX_END;
+    eb_layout_compute(&ctx, root);
+    ASSERT(low->y - tall->y == 60);
+    box->style.align_items = EB_ALIGN_CENTER;
+    box->style.height = 200; box->style.height_auto = false;
+    eb_layout_compute(&ctx, root);
+    ASSERT(tall->y - box->y == 50);
+    ASSERT(low->y - box->y == 80);
+    eb_dom_destroy(doc);
+}
+
 /* A column flex container puts `gap` between its items, not after the last
  * one, so it is as tall as its items plus (items - 1) gaps. */
 TEST(test_flex_column_gap_only_between_items) {
@@ -129,6 +158,7 @@ int main(void) {
     RUN(test_flex_column_gap_only_between_items);
     RUN(test_flex_column_gap_next_sibling_position);
     RUN(test_flex_row_height_unchanged);
+    RUN(test_flex_align_items);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
