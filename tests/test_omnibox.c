@@ -52,6 +52,16 @@ static void test_digits_only_label(void) {
     expect("1:0", SEARCH "1%3A0");
 }
 
+static void test_brackets(void) {
+    printf("only an IPv6 literal in brackets is a host\n");
+    expect("[todo]", SEARCH "%5Btodo%5D");
+    expect("[solved]printf", SEARCH "%5Bsolved%5Dprintf");
+    expect("[", SEARCH "%5B");
+    expect("[2001:db8::1]/x", "https://[2001:db8::1]/x");
+    expect("[::1]", "https://[::1]");
+    expect("[::ffff:10.0.0.1]:81", "https://[::ffff:10.0.0.1]:81");
+}
+
 static void test_scheme_names(void) {
     printf("scheme names followed by digits stay searches\n");
     expect("tel:123", SEARCH "tel%3A123");
@@ -82,6 +92,7 @@ int main(void) {
     test_host_port_without_dot();
     test_not_a_host_port();
     test_digits_only_label();
+    test_brackets();
     test_scheme_names();
     test_existing_behaviour();
     printf("%d passed, %d failed\n", s_pass, s_fail);
