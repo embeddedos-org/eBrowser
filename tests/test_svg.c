@@ -66,6 +66,16 @@ TEST(test_svg_parse_line) {
     ASSERT(svg.shapes[0].data.line.y2 == 100);
 }
 
+TEST(test_svg_viewbox_separators) {
+    const char *s = "<svg viewBox=\"0,1, 24.5 ,32\"><rect/></svg>";
+    static eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.viewbox_x == 0);
+    ASSERT(svg.viewbox_y == 1);
+    ASSERT(svg.viewbox_width == 24);
+    ASSERT(svg.viewbox_height == 32);
+}
+
 TEST(test_svg_parse_polyline) {
     const char *s = "<svg><polyline points=\"0,0 50,25 100,0\" fill=\"none\" stroke=\"red\"/></svg>";
     eb_svg_element_t svg;
@@ -166,6 +176,7 @@ int main(void) {
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
     RUN(test_svg_parse_line);
+    RUN(test_svg_viewbox_separators);
     RUN(test_svg_parse_polyline);
     RUN(test_svg_parse_path_basic);
     RUN(test_svg_parse_viewbox);

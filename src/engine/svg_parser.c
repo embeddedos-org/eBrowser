@@ -130,7 +130,12 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
             svg->width=get_int_attr(tcs,tce,"width",300); svg->height=get_int_attr(tcs,tce,"height",150);
             char vb[128];
             if(find_attr(tcs,tce,"viewBox",vb,sizeof(vb))||find_attr(tcs,tce,"viewbox",vb,sizeof(vb)))
-                sscanf(vb,"%d %d %d %d",&svg->viewbox_x,&svg->viewbox_y,&svg->viewbox_width,&svg->viewbox_height);
+            {
+                /* Numbers are separated by whitespace, a comma, or both. */
+                int *out[4]={&svg->viewbox_x,&svg->viewbox_y,&svg->viewbox_width,&svg->viewbox_height};
+                const char *q=vb, *qe=vb+strlen(vb);
+                for (int i=0; i<4; i++) { *out[i]=parse_int(&q,qe); while(q<qe&&(*q==','||isspace((unsigned char)*q)))q++; }
+            }
             continue;
         }
         if (svg->shape_count>=EB_SVG_MAX_SHAPES) continue;
