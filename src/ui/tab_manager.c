@@ -73,6 +73,7 @@ void eb_tabmgr_close(eb_tab_manager_t *tm, int id) {
         }
         for (int j = i; j < tm->tab_count-1; j++) tm->tabs[j] = tm->tabs[j+1];
         tm->tab_count--;
+        if (tm->split_active && (tm->split_left == id || tm->split_right == id)) eb_tabmgr_unsplit(tm);
         /* active_tab is an index: tabs after i moved one slot left, so an
          * active tab after the closed one moves with them. */
         if (i < tm->active_tab) tm->active_tab--;

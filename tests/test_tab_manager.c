@@ -45,6 +45,21 @@ TEST(test_new_tab_default_url) {
     eb_tabmgr_destroy(&tm);
 }
 
+TEST(test_closing_a_split_tab_ends_the_split) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+
+    int a = eb_tabmgr_new(&tm, "https://a.test", false);
+    int b = eb_tabmgr_new(&tm, "https://b.test", false);
+    int c = eb_tabmgr_new(&tm, "https://c.test", false);
+    eb_tabmgr_split(&tm, a, b);
+    eb_tabmgr_close(&tm, c);
+    ASSERT(tm.split_active);
+    eb_tabmgr_close(&tm, b);
+    ASSERT(!tm.split_active);
+    ASSERT(tm.split_left == -1 && tm.split_right == -1);
+}
+
 TEST(test_incognito_tab) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -450,6 +465,7 @@ int main(void) {
     RUN(test_init); RUN(test_new_tab); RUN(test_new_tab_default_url);
     RUN(test_incognito_tab); RUN(test_multiple_tabs); RUN(test_switch_tab);
     RUN(test_close_tab); RUN(test_close_last_tab_creates_new);
+    RUN(test_closing_a_split_tab_ends_the_split);
     RUN(test_close_tab_before_active_keeps_active);
     RUN(test_close_tab_after_active_keeps_active);
     RUN(test_close_active_tab_activates_right_neighbour);
