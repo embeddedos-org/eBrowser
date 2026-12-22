@@ -63,6 +63,19 @@ TEST(test_unsafe_url) {
     ASSERT(eb_xss_is_safe_url("data:text/html,evil") == false);
     ASSERT(eb_xss_is_safe_url(NULL) == false);
 }
+TEST(test_hsts_max_age_zero) {
+    eb_security_headers_t h;
+    eb_security_headers_init(&h);
+    eb_security_headers_parse(&h, "Strict-Transport-Security", "Max-Age=\"600\"; includesubdomains");
+    ASSERT(eb_security_should_upgrade_to_https(&h));
+    ASSERT(h.hsts_max_age == 600);
+    ASSERT(h.hsts_include_subdomains);
+    eb_security_headers_parse(&h, "Strict-Transport-Security", "includeSubDomains");
+    ASSERT(h.hsts_max_age == 600);
+    eb_security_headers_parse(&h, "Strict-Transport-Security", "max-age=0");
+    ASSERT(!eb_security_should_upgrade_to_https(&h));
+}
+
 TEST(test_html_escape) {
     char out[128];
     eb_xss_escape_html("<script>alert('xss')</script>", out, sizeof(out));
@@ -181,6 +194,7 @@ int main(void) {
     RUN(test_hsts); RUN(test_nosniff); RUN(test_x_frame_deny); RUN(test_xss_protection_header);
     RUN(test_cookie_parse); RUN(test_cookie_secure_check); RUN(test_cookie_not_secure);
     RUN(test_csp_init);
+    RUN(test_hsts_max_age_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }

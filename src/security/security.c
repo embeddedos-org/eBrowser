@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 
 // --- CSP ---
@@ -260,10 +261,17 @@ void eb_security_headers_parse(eb_security_headers_t *headers,
                                 const char *name, const char *value) {
     if (!headers || !name || !value) return;
     if (strcasecmp(name, "Strict-Transport-Security") == 0) {
-        headers->hsts_enabled = true;
-        const char *ma = strstr(value, "max-age=");
-        if (ma) headers->hsts_max_age = atoi(ma + 8);
-        headers->hsts_include_subdomains = (strstr(value, "includeSubDomains") != NULL);
+        /* max-age is required, 0 ends the policy, and names have no case
+         * (RFC 6797 section 6.1). The value may be quoted. */
+        const char *ma = strcasestr(value, "max-age=");
+        if (!ma) return;
+        ma += 8;
+        if (*ma == '"') ma++;
+        if (!isdigit((unsigned char)*ma)) return;
+        long age = strtol(ma, NULL, 10);
+        headers->hsts_max_age = age > INT_MAX ? INT_MAX : (int)age;
+        headers->hsts_enabled = headers->hsts_max_age > 0;
+        headers->hsts_include_subdomains = strcasestr(value, "includeSubDomains") != NULL;
     }
     else if (strcasecmp(name, "X-Content-Type-Options") == 0) {
         headers->x_content_type_nosniff = (strcasecmp(value, "nosniff") == 0);
