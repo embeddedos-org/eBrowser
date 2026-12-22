@@ -55,6 +55,19 @@ TEST(test_incognito_tab) {
     eb_tabmgr_destroy(&tm);
 }
 
+TEST(test_close_wakes_the_next_active_tab) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+
+    int a = eb_tabmgr_new(&tm, "https://a.test", false);
+    int b = eb_tabmgr_new(&tm, "https://b.test", false);
+    eb_tabmgr_hibernate(&tm, a);
+    eb_tabmgr_close(&tm, b);
+    ASSERT(tm.tabs[tm.active_tab].id == a);
+    ASSERT(!eb_tabmgr_get(&tm, a)->hibernated);
+    ASSERT(eb_tabmgr_get(&tm, a)->state == EB_TAB_LOADING);
+}
+
 TEST(test_multiple_tabs) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -451,6 +464,7 @@ int main(void) {
     RUN(test_incognito_tab); RUN(test_multiple_tabs); RUN(test_switch_tab);
     RUN(test_close_tab); RUN(test_close_last_tab_creates_new);
     RUN(test_close_tab_before_active_keeps_active);
+    RUN(test_close_wakes_the_next_active_tab);
     RUN(test_close_tab_after_active_keeps_active);
     RUN(test_close_active_tab_activates_right_neighbour);
     RUN(test_close_saves_to_recently_closed); RUN(test_reopen_closed);

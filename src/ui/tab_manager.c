@@ -78,6 +78,7 @@ void eb_tabmgr_close(eb_tab_manager_t *tm, int id) {
         if (i < tm->active_tab) tm->active_tab--;
         if (tm->active_tab >= tm->tab_count) tm->active_tab = tm->tab_count - 1;
         if (tm->tab_count == 0) eb_tabmgr_new(tm, NULL, false);
+        else eb_tabmgr_switch(tm, tm->tabs[tm->active_tab].id); /* wakes it if needed */
         return;
     }
 }
