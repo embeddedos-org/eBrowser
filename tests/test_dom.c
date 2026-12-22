@@ -36,6 +36,18 @@ TEST(test_create_element_null) {
     ASSERT(el == NULL);
 }
 
+TEST(test_class_list_any_whitespace) {
+    eb_dom_node_t *n = eb_dom_create_element("div");
+    eb_dom_set_attribute(n, "class", "one\n\ttwo\r\nthree four");
+    ASSERT(eb_dom_class_list_contains(n, "one"));
+    ASSERT(eb_dom_class_list_contains(n, "two"));
+    ASSERT(eb_dom_class_list_contains(n, "three"));
+    ASSERT(!eb_dom_class_list_contains(n, "one\n\ttwo\r\nthree"));
+    ASSERT(eb_dom_class_list_remove(n, "two"));
+    ASSERT(strcmp(eb_dom_get_attribute(n, "class"), "one three four") == 0);
+    eb_dom_destroy(n);
+}
+
 TEST(test_create_text) {
     eb_dom_node_t *txt = eb_dom_create_text("Hello, World!");
     ASSERT(txt != NULL);
@@ -341,6 +353,7 @@ int main(void) {
     RUN(test_create_document);
     RUN(test_create_element);
     RUN(test_create_element_null);
+    RUN(test_class_list_any_whitespace);
     RUN(test_create_text);
     RUN(test_create_text_null);
     RUN(test_create_comment);
