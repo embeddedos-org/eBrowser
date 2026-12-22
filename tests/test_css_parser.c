@@ -93,6 +93,24 @@ TEST(test_parse_length_whitespace) {
 
 // --- Default Styles ---
 
+TEST(test_value_with_semicolon_in_url) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    char css[1024] = "p { background: url(data:image/png;base64,AAAA) red; content: \"a;b}\"; color: blue; } h1 { background: url(data:x;";
+    ASSERT(strlen(css) < 256);
+    for (int i = 0; i < 40; i++) strcat(css, "color:red;");
+    strcat(css, "); color: lime; }");
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 2);
+    ASSERT(ss.rules[0].prop_count == 3);
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "p", NULL, NULL);
+    ASSERT(s.background_color.r == 255 && s.background_color.a == 255);
+    ASSERT(s.color.b == 255);
+    ASSERT(ss.rules[1].prop_count == 2);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.g == 255);
+}
+
 TEST(test_default_block_elements) {
     const char *block[] = {"div","p","h1","h2","h3","h4","h5","h6","ul","ol",
                            "section","article","header","footer","nav","main",
@@ -468,6 +486,7 @@ int main(void) {
     RUN(test_parse_length_plain);
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);
+    RUN(test_value_with_semicolon_in_url);
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);

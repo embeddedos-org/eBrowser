@@ -246,7 +246,19 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
             while (pos<len&&css[pos]!=':'&&css[pos]!='}'&&ni<EB_CSS_MAX_VALUE-1) name[ni++]=css[pos++];
             name[ni]='\0'; trim(name); if (pos>=len||css[pos]!=':') break; pos++;
             char value[EB_CSS_MAX_VALUE]={0}; size_t vi=0;
-            while (pos<len&&css[pos]!=';'&&css[pos]!='}'&&vi<EB_CSS_MAX_VALUE-1) value[vi++]=css[pos++];
+            /* ';' and '}' end the value only outside quotes, and ';' only outside
+             * parentheses: url(data:image/png;base64,...). A value that does not
+             * fit is read to its end, so its tail is not taken for a new property. */
+            char quote=0; int paren=0;
+            for (; pos<len; pos++) {
+                char c=css[pos];
+                if (quote) { if (c==quote) quote=0; }
+                else if (c=='"'||c=='\'') quote=c;
+                else if (c=='}'||(c==';'&&paren==0)) break;
+                else if (c=='(') paren++;
+                else if (c==')'&&paren>0) paren--;
+                if (vi<EB_CSS_MAX_VALUE-1) value[vi++]=c;
+            }
             value[vi]='\0'; trim(value); if (pos<len&&css[pos]==';') pos++;
             if (name[0]&&value[0]) { strncpy(rule->properties[rule->prop_count].name,name,EB_CSS_MAX_VALUE-1); strncpy(rule->properties[rule->prop_count].value,value,EB_CSS_MAX_VALUE-1); rule->prop_count++; }
         }
