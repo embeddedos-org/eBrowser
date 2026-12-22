@@ -122,6 +122,23 @@ TEST(test_default_heading_sizes) {
     ASSERT(eb_css_default_style("h6").font_size == 11);
 }
 
+TEST(test_border_shorthand) {
+    eb_computed_style_t s = eb_css_default_style("p");
+    eb_css_apply_inline_style(&s, "border: 2px solid rgb(255, 0, 0)");
+    ASSERT(s.border_width == 2);
+    ASSERT(s.border_color.r == 255 && s.border_color.a == 255);
+    s = eb_css_default_style("p");
+    eb_css_apply_inline_style(&s, "color: blue; border: dashed thin");
+    ASSERT(s.border_width == 1);
+    ASSERT(s.border_color.b == 255 && s.border_color.a == 255);
+    s = eb_css_default_style("table");
+    eb_css_apply_inline_style(&s, "border: none");
+    ASSERT(s.border_width == 0);
+    s = eb_css_default_style("table");
+    eb_css_apply_inline_style(&s, "border: 0");
+    ASSERT(s.border_width == 0);
+}
+
 TEST(test_default_heading_bold) {
     for (int i = 1; i <= 6; i++) {
         char tag[4]; snprintf(tag, sizeof(tag), "h%d", i);
@@ -471,6 +488,7 @@ int main(void) {
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);
+    RUN(test_border_shorthand);
     RUN(test_default_heading_bold);
     RUN(test_default_bold_tags);
     RUN(test_default_italic_tags);
