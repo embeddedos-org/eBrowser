@@ -19,6 +19,21 @@ TEST(test_tokenizer_empty) {
     ASSERT(t.type == EB_TOK_EOF);
 }
 
+TEST(test_character_references_are_decoded) {
+    const char *html = "<p title=\"a &amp; b\">1 &lt; 2 &#8364;&#x41; &copy;</p><a href=\"/?a=1&copy=2\">&unknown; &#0; &;</a>"
+                       "<script>a &amp;&amp; b</script>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *p = eb_dom_find_by_tag(doc, "p"), *a = eb_dom_find_by_tag(doc, "a"), *s = eb_dom_find_by_tag(doc, "script");
+    ASSERT(p && a && s);
+    ASSERT(strcmp(p->children[0]->text, "1 < 2 \xE2\x82\xAC" "A \xC2\xA9") == 0);
+    ASSERT(strcmp(eb_dom_get_attribute(p, "title"), "a & b") == 0);
+    ASSERT(strcmp(eb_dom_get_attribute(a, "href"), "/?a=1&copy=2") == 0);
+    ASSERT(strcmp(a->children[0]->text, "&unknown; \xEF\xBF\xBD &;") == 0);
+    ASSERT(strcmp(s->children[0]->text, "a &amp;&amp; b") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_text_only) {
     const char *html = "Hello World";
     eb_tokenizer_t tok;
@@ -461,6 +476,7 @@ TEST(test_parse_lt_in_text_keeps_text) {
 int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
+    RUN(test_character_references_are_decoded);
     RUN(test_tokenizer_text_only);
     RUN(test_tokenizer_start_tag);
     RUN(test_tokenizer_end_tag);
