@@ -1166,27 +1166,18 @@ static void render_html(eb_browser_t *browser, const char *html, size_t len) {
     eb_browser_set_status(browser, "Done");
 }
 
-void eb_browser_navigate(eb_browser_t *browser, const char *url) {
-    if (!browser || !url) return;
-
+/* Load url in the active tab without touching the history list. Back, forward
+ * and reload use this directly: they show a page that is already in the list. */
+static void load_url(eb_browser_t *browser, const char *url) {
     /* Apply incognito privacy mode to this navigation. */
     eb_priv_set_mode(&browser->privacy,
         browser->tabs[browser->active_tab].incognito ? EB_PRIV_INCOGNITO : EB_PRIV_NORMAL);
 
-    strncpy(browser->tabs[browser->active_tab].url, url, EB_BROWSER_MAX_URL - 1);
+    /* Reload and tab switching pass the tab's own url; it must not be copied
+     * onto itself. */
+    if (url != browser->tabs[browser->active_tab].url)
+        strncpy(browser->tabs[browser->active_tab].url, url, EB_BROWSER_MAX_URL - 1);
     lv_textarea_set_text(browser->url_bar, url);
-
-    /* Don't store incognito navigations in history. */
-    if (!browser->tabs[browser->active_tab].incognito) {
-        if (browser->history_pos < browser->history_count - 1) {
-            browser->history_count = browser->history_pos + 1;
-        }
-        if (browser->history_count < EB_BROWSER_MAX_HISTORY) {
-            strncpy(browser->history[browser->history_count], url, EB_BROWSER_MAX_URL - 1);
-            browser->history_pos = browser->history_count;
-            browser->history_count++;
-        }
-    }
 
     /* ===== chrome:// internal pages (Phase G) ===== */
     if (strncmp(url, "chrome://", 9) == 0) {
@@ -1259,22 +1250,40 @@ void eb_browser_navigate(eb_browser_t *browser, const char *url) {
     update_star_button(browser);
 }
 
+void eb_browser_navigate(eb_browser_t *browser, const char *url) {
+    if (!browser || !url) return;
+
+    /* Don't store incognito navigations in history. */
+    if (!browser->tabs[browser->active_tab].incognito) {
+        if (browser->history_pos < browser->history_count - 1) {
+            browser->history_count = browser->history_pos + 1;
+        }
+        if (browser->history_count < EB_BROWSER_MAX_HISTORY) {
+            strncpy(browser->history[browser->history_count], url, EB_BROWSER_MAX_URL - 1);
+            browser->history_pos = browser->history_count;
+            browser->history_count++;
+        }
+    }
+
+    load_url(browser, url);
+}
+
 void eb_browser_back(eb_browser_t *browser) {
     if (!browser || browser->history_pos <= 0) return;
     browser->history_pos--;
-    eb_browser_navigate(browser, browser->history[browser->history_pos]);
+    load_url(browser, browser->history[browser->history_pos]);
 }
 
 void eb_browser_forward(eb_browser_t *browser) {
     if (!browser || browser->history_pos >= browser->history_count - 1) return;
     browser->history_pos++;
-    eb_browser_navigate(browser, browser->history[browser->history_pos]);
+    load_url(browser, browser->history[browser->history_pos]);
 }
 
 void eb_browser_reload(eb_browser_t *browser) {
     if (!browser) return;
     const char *url = browser->tabs[browser->active_tab].url;
-    if (url[0]) eb_browser_navigate(browser, url);
+    if (url[0]) load_url(browser, url);
 }
 
 void eb_browser_home(eb_browser_t *browser) {
