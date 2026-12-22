@@ -42,6 +42,23 @@ TEST(test_slash_in_query_does_not_start_a_segment) {
     ASSERT(strcmp(name_for("https://example.com/get/archive.zip?next=/home/index.html"), "archive.zip") == 0);
 }
 
+TEST(test_retry_resets_progress) {
+    static eb_download_mgr_t dm;
+    eb_dl_init(&dm, "/dl");
+
+    int id = eb_dl_start(&dm, "https://example.com/a.zip", NULL);
+    eb_download_t *d = eb_dl_get(&dm, id);
+    d->state = EB_DL_FAILED; dm.active_count--;
+    d->progress_percent = 80; d->speed_bps = 5; d->started_at = 1;
+    strcpy(d->error, "connection reset");
+    ASSERT(eb_dl_retry(&dm, id));
+    ASSERT(d->progress_percent == 0);
+    ASSERT(d->speed_bps == 0);
+    ASSERT(d->error[0] == '\0');
+    ASSERT(d->started_at > 1);
+    ASSERT(d->retry_count == 1);
+}
+
 TEST(test_trailing_slash_falls_back_to_download) {
     ASSERT(strcmp(name_for("https://example.com/files/"), "download") == 0);
     ASSERT(strcmp(name_for("https://example.com/files/?page=2"), "download") == 0);
@@ -57,6 +74,7 @@ TEST(test_explicit_filename_is_kept) {
 
 int main(void) {
     printf("=== Download Tests ===\n");
+    RUN(test_retry_resets_progress);
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
     RUN(test_trailing_slash_falls_back_to_download); RUN(test_explicit_filename_is_kept);
