@@ -176,15 +176,19 @@ void eb_dom_find_all_by_tag(eb_dom_node_t *root, const char *tag,
     }
 }
 
+static bool is_html_space(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
+}
+
 static bool has_class(const char *class_attr, const char *cls) {
     if (!class_attr || !cls) return false;
     size_t cls_len = strlen(cls);
     const char *p = class_attr;
     while (*p) {
-        while (*p == ' ') p++;
+        while (is_html_space(*p)) p++;
         if (*p == '\0') break;
         const char *start = p;
-        while (*p && *p != ' ') p++;
+        while (*p && !is_html_space(*p)) p++;
         size_t word_len = (size_t)(p - start);
         if (word_len == cls_len && strncmp(start, cls, cls_len) == 0) return true;
     }
@@ -239,10 +243,10 @@ bool eb_dom_class_list_remove(eb_dom_node_t *node, const char *cls) {
     bool first = true;
 
     while (*p) {
-        while (*p == ' ') p++;
+        while (is_html_space(*p)) p++;
         if (*p == '\0') break;
         const char *start = p;
-        while (*p && *p != ' ') p++;
+        while (*p && !is_html_space(*p)) p++;
         size_t word_len = (size_t)(p - start);
 
         if (word_len == cls_len && strncmp(start, cls, cls_len) == 0) continue;
