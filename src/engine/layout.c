@@ -53,18 +53,32 @@ eb_layout_box_t *eb_layout_build(eb_layout_context_t *ctx, eb_dom_node_t *dom, c
 
 static void compute_box(eb_layout_box_t *box, int container_x, int container_y, int container_width, int *cursor_y);
 
+static bool is_row_group(const eb_layout_box_t *box) {
+    const char *tag = box->node ? box->node->tag : "";
+    return strcmp(tag, "tbody") == 0 || strcmp(tag, "thead") == 0 || strcmp(tag, "tfoot") == 0;
+}
+
 static void compute_table(eb_layout_box_t *box, int container_width) {
     eb_computed_style_t *s = &box->style;
     int ix = box->x + s->padding.left, iy = box->y + s->padding.top;
     int cw = container_width - s->padding.left - s->padding.right;
+    /* The rows of the table: its own and those of its row groups. */
+    eb_layout_box_t *rows[EB_LAYOUT_MAX_BOXES];
+    int row_count = 0;
+    for (int i = 0; i < box->child_count; i++) {
+        eb_layout_box_t *child = box->children[i];
+        if (!child) continue;
+        if (!is_row_group(child)) { if (row_count < EB_LAYOUT_MAX_BOXES) rows[row_count++] = child; continue; }
+        for (int j = 0; j < child->child_count; j++)
+            if (child->children[j] && row_count < EB_LAYOUT_MAX_BOXES) rows[row_count++] = child->children[j];
+    }
     int max_cols = 0;
-    for (int r = 0; r < box->child_count; r++) if (box->children[r] && box->children[r]->child_count > max_cols) max_cols = box->children[r]->child_count;
+    for (int r = 0; r < row_count; r++) if (rows[r]->child_count > max_cols) max_cols = rows[r]->child_count;
     if (max_cols <= 0) max_cols = 1;
     int col_w = cw / max_cols;
     int cy = iy;
-    for (int r = 0; r < box->child_count; r++) {
-        eb_layout_box_t *row = box->children[r];
-        if (!row) continue;
+    for (int r = 0; r < row_count; r++) {
+        eb_layout_box_t *row = rows[r];
         row->x = ix; row->y = cy; row->width = cw;
         int rh = 0;
         for (int c = 0; c < row->child_count; c++) {
@@ -89,6 +103,13 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
             if (padded > rh) rh = padded;
         }
         row->height = rh; cy += rh;
+    }
+    /* A row group covers its rows. */
+    for (int i = 0; i < box->child_count; i++) {
+        eb_layout_box_t *g = box->children[i];
+        if (!g || !is_row_group(g) || g->child_count == 0) continue;
+        eb_layout_box_t *last = g->children[g->child_count - 1];
+        g->x = ix; g->y = g->children[0]->y; g->width = cw; g->height = last->y + last->height - g->y;
     }
     if (s->height_auto) box->height = (cy - iy) + s->padding.top + s->padding.bottom;
 }
