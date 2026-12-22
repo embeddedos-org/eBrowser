@@ -197,6 +197,24 @@ TEST(test_plugin_system) {
     eb_plugin_manager_shutdown(&mgr);
 }
 
+TEST(test_js_timer_slots_are_reused) {
+    static eb_js_ctx_t ctx;
+    eb_js_init(&ctx, NULL);
+    int keep = eb_js_set_interval(&ctx, "k()", 1000000);
+    int last = keep;
+    for (int i = 0; i < EB_JS_MAX_TIMERS * 3; i++) {
+        int id = eb_js_set_timeout(&ctx, i % 2 ? "x()" : "longer_name()", 1);
+        ASSERT(id > last);
+        last = id;
+        eb_js_tick(&ctx, 1);
+    }
+    ASSERT(ctx.timers[0].id == keep && ctx.timers[0].active);
+    ASSERT(strcmp(ctx.timers[1].callback_src, "x()") == 0);
+    for (int i = 1; i < EB_JS_MAX_TIMERS; i++) ASSERT(eb_js_set_interval(&ctx, "y()", 5) > 0);
+    ASSERT(eb_js_set_timeout(&ctx, "z()", 5) == -1);
+    eb_js_deinit(&ctx);
+}
+
 TEST(test_permissions) {
     eb_permission_ctx_t ctx;
     eb_permissions_init(&ctx, "https://example.com");
@@ -222,6 +240,7 @@ int main(void) {
     RUN(test_logger);
     RUN(test_metrics);
     RUN(test_plugin_system);
+    RUN(test_js_timer_slots_are_reused);
     RUN(test_permissions);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
