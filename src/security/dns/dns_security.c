@@ -35,7 +35,7 @@ bool eb_dns_cache_lookup(eb_dns_security_t *d, const char *name,
     uint64_t now = (uint64_t)ts.tv_sec;
     for (int i = 0; i < d->cache_count; i++) {
         eb_dns_record_t *c = &d->cache[i];
-        if (strcasecmp(c->name, name) == 0 && (now - c->cached_at) < c->ttl) {
+        if (strcasecmp(c->name, name) == 0 && (c->type == 0 || c->type == type) && (now - c->cached_at) < c->ttl) {
             *r = *c; d->cache_hits++; return true;
         }
     }
@@ -103,6 +103,7 @@ int eb_dns_resolve(eb_dns_security_t *d, const char *name,
        getaddrinfo() and then cache the result */
     memset(r, 0, sizeof(*r));
     strncpy(r->name, name, EB_DNS_MAX_NAME-1);
+    r->type = type;
     r->ttl = 300; /* 5 min default */
     /* Check for rebinding if enabled */
     if (d->rebind_protection && eb_dns_is_rebind_attack(r)) {
