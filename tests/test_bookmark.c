@@ -69,6 +69,17 @@ TEST(test_update_bookmark) {
     eb_bm_destroy(&bm);
 }
 
+TEST(test_duplicate_tag) {
+    static eb_bookmark_mgr_t bm;
+    eb_bm_init(&bm);
+
+    int id = eb_bm_add(&bm, "A", "https://example.com", 1);
+    for (int i = 0; i < EB_BM_TAG_MAX + 4; i++) ASSERT(eb_bm_add_tag(&bm, id, "news"));
+    ASSERT(eb_bm_get(&bm, id)->tag_count == 1);
+    ASSERT(eb_bm_add_tag(&bm, id, "new"));
+    ASSERT(eb_bm_get(&bm, id)->tag_count == 2);
+}
+
 TEST(test_exists_url) {
     static eb_bookmark_mgr_t bm;
     eb_bm_init(&bm);
@@ -497,6 +508,7 @@ int main(void) {
     RUN(test_exists_url); RUN(test_search); RUN(test_get_children);
     RUN(test_tags); RUN(test_move); RUN(test_get_nonexistent);
     RUN(test_save_load_round_trip);
+    RUN(test_duplicate_tag);
     RUN(test_load_bad_line_partial); RUN(test_load_truncated);
     RUN(test_load_duplicate_blank_record); RUN(test_load_bad_header);
     RUN(test_load_rejects_out_of_range_id); RUN(test_save_atomic_with_backup);
