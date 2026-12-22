@@ -30,6 +30,17 @@ TEST(test_tokenizer_text_only) {
     ASSERT(t.type == EB_TOK_EOF);
 }
 
+TEST(test_raw_text_end_tag_with_space) {
+    const char *html = "<script>var a = '</scripts>';</script\n><p>Hi</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *s = eb_dom_find_by_tag(doc, "script"), *p = eb_dom_find_by_tag(doc, "p");
+    ASSERT(s != NULL && p != NULL);
+    ASSERT(strcmp(s->children[0]->text, "var a = '</scripts>';") == 0);
+    ASSERT(strcmp(p->children[0]->text, "Hi") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_start_tag) {
     const char *html = "<div>";
     eb_tokenizer_t tok;
@@ -462,6 +473,7 @@ int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
     RUN(test_tokenizer_text_only);
+    RUN(test_raw_text_end_tag_with_space);
     RUN(test_tokenizer_start_tag);
     RUN(test_tokenizer_end_tag);
     RUN(test_tokenizer_self_closing);

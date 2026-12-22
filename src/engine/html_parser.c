@@ -179,14 +179,16 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
 
 static void parse_raw_text_content(eb_tokenizer_t *tok, const char *tag, eb_dom_node_t *parent) {
     char end_tag[EB_DOM_MAX_TAG_LEN + 4];
-    snprintf(end_tag, sizeof(end_tag), "</%s>", tag);
+    snprintf(end_tag, sizeof(end_tag), "</%s", tag);
     size_t end_len = strlen(end_tag);
     char buf[EB_DOM_MAX_TEXT_LEN] = {0};
     size_t bi = 0;
     while (tok->pos < tok->len && bi < EB_DOM_MAX_TEXT_LEN - 1) {
         if (tok->pos + end_len <= tok->len &&
-            strncasecmp(tok->input + tok->pos, end_tag, end_len) == 0) {
+            strncasecmp(tok->input + tok->pos, end_tag, end_len) == 0 &&
+            (tok->pos + end_len == tok->len || strchr(" \t\r\n\f/>", tok->input[tok->pos + end_len]))) {
             tok->pos += end_len;
+            while (tok->pos < tok->len && tok->input[tok->pos++] != '>') {}
             break;
         }
         buf[bi++] = tok->input[tok->pos++];
