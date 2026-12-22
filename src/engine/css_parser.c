@@ -235,7 +235,17 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
         if (css[pos]=='@') { while (pos<len&&css[pos]!='{') pos++; if (pos<len) { pos++; int depth=1; while (pos<len&&depth>0) { if (css[pos]=='{') depth++; else if (css[pos]=='}') depth--; pos++; } } continue; }
         char sel[EB_CSS_MAX_SELECTOR]={0}; size_t si=0;
         while (pos<len&&css[pos]!='{'&&si<EB_CSS_MAX_SELECTOR-1) sel[si++]=css[pos++];
-        sel[si]='\0'; trim(sel); if (pos>=len||css[pos]!='{') break; pos++;
+        sel[si]='\0'; trim(sel);
+        if (pos<len&&css[pos]!='{') {
+            /* The selector does not fit. Cut short it could match other
+             * elements, so skip this rule and go on with the next. */
+            while (pos<len&&css[pos]!='{') pos++;
+            while (pos<len&&css[pos]!='}') pos++;
+            if (pos<len) pos++;
+            continue;
+        }
+        if (pos>=len) break;
+        pos++;
         eb_css_rule_t *rule = &ss->rules[ss->rule_count];
         strncpy(rule->selector, sel, EB_CSS_MAX_SELECTOR-1);
         rule->specificity = eb_css_compute_specificity(sel);

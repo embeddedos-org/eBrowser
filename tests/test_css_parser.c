@@ -83,6 +83,18 @@ TEST(test_parse_length_plain) {
     ASSERT(eb_css_parse_length("0") == 0);
 }
 
+TEST(test_long_selector_skips_one_rule) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    char css[512];
+    memset(css, 'a', 200);
+    strcpy(css + 200, " { color: blue; } p { color: red; }");
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 1);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).color.r == 255);
+}
+
 TEST(test_parse_length_null) {
     ASSERT(eb_css_parse_length(NULL) == 0);
 }
@@ -466,6 +478,7 @@ int main(void) {
     RUN(test_color_whitespace);
     RUN(test_parse_length_px);
     RUN(test_parse_length_plain);
+    RUN(test_long_selector_skips_one_rule);
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);
     RUN(test_default_block_elements);
