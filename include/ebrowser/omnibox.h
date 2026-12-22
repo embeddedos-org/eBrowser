@@ -27,7 +27,8 @@
  * @param search_prefix Search-engine URL prefix that takes a URL-encoded
  *                      query appended (e.g. "https://www.google.com/search?q=").
  *                      If NULL, EB_OMNIBOX_DEFAULT_SEARCH is used.
- * @return true on success, false if @p user_input is empty or buffers are NULL.
+ * @return true on success, false if @p user_input is empty, buffers are NULL, or
+ *         the result does not fit in @p out.
  */
 bool eb_omnibox_normalize(const char *user_input,
                           char *out,
