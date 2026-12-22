@@ -63,6 +63,33 @@ TEST(test_clean_url_no_params) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_tb_pattern_forms) {
+    static eb_tracker_blocker_t tb;
+    static const struct { const char *filter, *url; bool block; } cases[] = {
+        {"/adserver/", "https://a.test/adserver/x.js", true},
+        {"/ads/*/banner", "https://a.test/ads/2024/banner.png", true},
+        {"/ads/*/banner", "https://a.test/ads/2024/logo.png", false},
+        {"||a.test/pixel", "https://www.a.test/pixel.gif", true},
+        {"||a.test/pixel", "https://www.a.test/logo.gif", false},
+        {"||a.test^", "https://a.test:8080/x", true},
+        {"||a.test^", "https://nota.test/x", false},
+        {"||a.test^", "https://b.test/?u=a.test", false},
+        {"|https://cdn.", "https://cdn.b.test/", true},
+        {"|https://cdn.", "https://x.test/?https://cdn.", false},
+        {"swf|", "https://a.test/movie.swf", true},
+        {"swf|", "https://a.test/swf/index.html", false},
+        {"&ad_id^", "https://a.test/?x=1&ad_id=5", true},
+        {"&ad_id^", "https://a.test/?x=1&ad_ids=5", false},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_tb_init(&tb);
+        ASSERT(eb_tb_add_custom_filter(&tb, cases[i].filter));
+        if (eb_tb_should_block(&tb, cases[i].url, "https://page.test", EB_TB_RES_IMAGE) != cases[i].block)
+            printf("[%s on %s] ", cases[i].filter, cases[i].url);
+        ASSERT(eb_tb_should_block(&tb, cases[i].url, "https://page.test", EB_TB_RES_IMAGE) == cases[i].block);
+    }
+}
+
 TEST(test_clean_url_all_tracking) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -364,6 +391,7 @@ int main(void) {
     RUN(test_clean_url_strips_tracking); RUN(test_clean_url_no_params);
     RUN(test_clean_url_all_tracking);
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
+    RUN(test_tb_pattern_forms);
     RUN(test_incognito_mode); RUN(test_tor_mode);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
