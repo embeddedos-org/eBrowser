@@ -14,6 +14,20 @@ static int s_pass = 0, s_fail = 0;
 TEST(test_default_port_http) { ASSERT(eb_url_default_port("http") == 80); }
 TEST(test_default_port_https) { ASSERT(eb_url_default_port("https") == 443); }
 TEST(test_default_port_ftp) { ASSERT(eb_url_default_port("ftp") == 21); }
+TEST(test_ipv6_literal_host) {
+    eb_url_t u;
+    char buf[EB_URL_MAX_FULL];
+    ASSERT(eb_url_parse("http://[::1]:8080/x", &u));
+    ASSERT(strcmp(u.host, "[::1]") == 0);
+    ASSERT(u.port == 8080);
+    ASSERT(strcmp(u.path, "/x") == 0);
+    eb_url_to_string(&u, buf, sizeof(buf));
+    ASSERT(strcmp(buf, "http://[::1]:8080/x") == 0);
+    ASSERT(eb_url_parse("https://[2001:db8::1]", &u));
+    ASSERT(strcmp(u.host, "[2001:db8::1]") == 0);
+    ASSERT(u.port == 443);
+}
+
 TEST(test_default_port_unknown) { ASSERT(eb_url_default_port("ws") == 80); }
 TEST(test_default_port_null) { ASSERT(eb_url_default_port(NULL) == 80); }
 
@@ -304,6 +318,7 @@ int main(void) {
     RUN(test_default_port_http);
     RUN(test_default_port_https);
     RUN(test_default_port_ftp);
+    RUN(test_ipv6_literal_host);
     RUN(test_default_port_unknown);
     RUN(test_default_port_null);
     RUN(test_parse_full_url);

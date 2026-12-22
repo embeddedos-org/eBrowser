@@ -34,6 +34,11 @@ bool eb_url_parse(const char *url_str, eb_url_t *out) {
     out->port = eb_url_default_port(out->scheme);
 
     const char *host_end = p;
+    /* The colons of an IPv6 literal are inside its brackets: "[::1]:8080". */
+    if (*host_end == '[') {
+        size_t lit = strcspn(host_end, "]/?#");
+        if (host_end[lit] == ']') host_end += lit + 1;
+    }
     while (*host_end && *host_end != '/' && *host_end != ':' && *host_end != '?' && *host_end != '#')
         host_end++;
 
