@@ -130,7 +130,7 @@ int eb_tb_load_filterlist(eb_tracker_blocker_t *tb, const char *path) {
     FILE *fp = fopen(path, "r"); if (!fp) return -1;
     char line[1024]; int n = 0;
     while (fgets(line, sizeof(line), fp)) {
-        char *nl = strchr(line, '\n'); if (nl) *nl = '\0';
+        line[strcspn(line, "\r\n")] = '\0';
         if (eb_tb_parse_filter_line(tb, line) > 0) n++;
     }
     fclose(fp); return n;
