@@ -31,11 +31,31 @@ static eb_alloc_info_t *find_alloc(eb_mem_safety_t *ctx, const void *ptr) {
     return NULL;
 }
 
+static bool in_quarantine(const eb_mem_safety_t *ctx, const void *ptr) {
+    for (int i = 0; i < ctx->quar_count; i++)
+        if (ctx->quarantine[i].ptr == ptr) return true;
+    return false;
+}
+
+/* The record for a new allocation at ptr. When malloc() returns an address
+ * again, its old record is taken: with two records, a later free would find the
+ * freed one and report a double free. When the table is full, the oldest freed
+ * record whose memory has been given back is taken. */
+static eb_alloc_info_t *take_record(eb_mem_safety_t *ctx, const void *ptr) {
+    eb_alloc_info_t *info = find_alloc(ctx, ptr);
+    if (info) return info;
+    if (ctx->alloc_count < EB_MEM_MAX_ALLOCS) return &ctx->allocs[ctx->alloc_count++];
+    for (int i = 0; i < ctx->alloc_count; i++) {
+        eb_alloc_info_t *a = &ctx->allocs[i];
+        if (a->freed && (!info || a->id < info->id) && !in_quarantine(ctx, a->ptr)) info = a;
+    }
+    return info;
+}
+
 void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
                    const char *file, int line, const char *func) {
     if (!ctx || size == 0) return NULL;
     if (ctx->total_alloc + size > ctx->limit) return NULL;
-    if (ctx->alloc_count >= EB_MEM_MAX_ALLOCS) return NULL;
 
     size_t total = sizeof(uint32_t) + size + sizeof(uint32_t);
     uint8_t *raw = (uint8_t *)malloc(total);
@@ -46,7 +66,8 @@ void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
     *(uint32_t *)(raw + sizeof(uint32_t) + size) = EB_MEM_CANARY;
     void *user = raw + sizeof(uint32_t);
 
-    eb_alloc_info_t *info = &ctx->allocs[ctx->alloc_count++];
+    eb_alloc_info_t *info = take_record(ctx, user);
+    if (!info) { free(raw); return NULL; }
     info->ptr = user; info->size = total; info->requested = size;
     info->canary_head = info->canary_tail = EB_MEM_CANARY;
     info->file = file; info->line = line; info->func = func;

@@ -25,6 +25,24 @@ TEST(test_init) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_records_are_reused) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    void *keep = eb_safe_malloc(&ctx, 24);
+    for (int i = 0; i < EB_MEM_MAX_ALLOCS + 500; i++) {
+        void *p = eb_safe_malloc(&ctx, 24);
+        ASSERT(p != NULL);
+        ASSERT(eb_mem_is_valid(&ctx, p));
+        eb_safe_free(&ctx, p);
+    }
+    ASSERT(ctx.double_frees == 0);
+    ASSERT(ctx.overflows == 0);
+    ASSERT(eb_mem_is_valid(&ctx, keep));
+    ASSERT(ctx.total_alloc == 24);
+    eb_safe_free(&ctx, keep);
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_init_null) {
     eb_mem_safety_init(NULL); /* Should not crash */
     eb_mem_safety_destroy(NULL);
@@ -301,6 +319,7 @@ TEST(test_secure_zero) {
 int main(void) {
     printf("=== Memory Safety Tests ===\n");
     RUN(test_init); RUN(test_init_null);
+    RUN(test_records_are_reused);
     RUN(test_alloc_free); RUN(test_alloc_zero_size);
     RUN(test_alloc_null_ctx); RUN(test_multiple_allocs);
     RUN(test_canary_intact); RUN(test_canary_overflow_detected);
