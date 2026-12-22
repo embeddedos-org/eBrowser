@@ -24,6 +24,16 @@ TEST(test_hex_6digit) {
     ASSERT(c.r == 0 && c.g == 0 && c.b == 0);
 }
 
+TEST(test_default_style_th) {
+    eb_computed_style_t th = eb_css_default_style("th"), td = eb_css_default_style("td");
+    ASSERT(th.display == EB_DISPLAY_TABLE_CELL);
+    ASSERT(th.padding.left == 4);
+    ASSERT(th.font_weight == EB_FONT_WEIGHT_BOLD);
+    ASSERT(th.text_align == EB_TEXT_ALIGN_CENTER);
+    ASSERT(td.font_weight == EB_FONT_WEIGHT_NORMAL);
+    ASSERT(td.text_align == EB_TEXT_ALIGN_LEFT);
+}
+
 TEST(test_hex_3digit) {
     eb_color_t c = eb_css_parse_color("#f00");
     ASSERT(c.r == 255 && c.g == 0 && c.b == 0);
@@ -458,6 +468,7 @@ TEST(test_inline_unknown_color_value_is_ignored) {
 int main(void) {
     printf("=== CSS Parser Tests ===\n");
     RUN(test_hex_6digit);
+    RUN(test_default_style_th);
     RUN(test_hex_3digit);
     RUN(test_named_colors);
     RUN(test_color_transparent);

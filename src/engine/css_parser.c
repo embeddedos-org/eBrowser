@@ -124,7 +124,8 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     if (strcasecmp(tag,"li")==0) { s.display=EB_DISPLAY_LIST_ITEM; s.margin.left=40; s.list_style=EB_LIST_STYLE_DISC; }
     else if (strcasecmp(tag,"table")==0) { s.display=EB_DISPLAY_TABLE; s.border_width=1; }
     else if (strcasecmp(tag,"tr")==0) { s.display=EB_DISPLAY_TABLE_ROW; }
-    else if (strcasecmp(tag,"td")==0||strcasecmp(tag,"th")==0) { s.display=EB_DISPLAY_TABLE_CELL; s.padding=(eb_edges_t){1,4,1,4}; }
+    else if (strcasecmp(tag,"td")==0||strcasecmp(tag,"th")==0) { s.display=EB_DISPLAY_TABLE_CELL; s.padding=(eb_edges_t){1,4,1,4};
+        if (strcasecmp(tag,"th")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; s.text_align=EB_TEXT_ALIGN_CENTER; } }
     else if (strcasecmp(tag,"h1")==0) { s.font_size=32; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=21; s.margin.bottom=21; }
     else if (strcasecmp(tag,"h2")==0) { s.font_size=24; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=19; s.margin.bottom=19; }
     else if (strcasecmp(tag,"h3")==0) { s.font_size=19; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=18; s.margin.bottom=18; }
@@ -141,7 +142,6 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     else if (strcasecmp(tag,"body")==0) { s.margin.top=8; s.margin.right=8; s.margin.bottom=8; s.margin.left=8; }
     else if (strcasecmp(tag,"pre")==0||strcasecmp(tag,"code")==0) { s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"blockquote")==0) { s.margin.top=16; s.margin.bottom=16; s.margin.left=40; s.margin.right=40; }
-    else if (strcasecmp(tag,"th")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; s.text_align=EB_TEXT_ALIGN_CENTER; }
     else if (strcasecmp(tag,"ol")==0) { s.list_style=EB_LIST_STYLE_DECIMAL; s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"ul")==0) { s.list_style=EB_LIST_STYLE_DISC; s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"mark")==0) { s.background_color=(eb_color_t){255,255,0,255}; }
