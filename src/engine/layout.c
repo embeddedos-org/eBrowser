@@ -108,6 +108,12 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
     int cx = ix, cy = iy;
     if (!is_col && s->justify_content == EB_JUSTIFY_CENTER) cx = ix + rem / 2;
     else if (!is_col && s->justify_content == EB_JUSTIFY_FLEX_END) cx = ix + rem;
+    /* Free space shared out between the items; items that grow leave none. */
+    int spread = 0;
+    if (!is_col && total_grow == 0 && box->child_count > 0) {
+        if (s->justify_content == EB_JUSTIFY_SPACE_BETWEEN && box->child_count > 1) spread = rem / (box->child_count - 1);
+        else if (s->justify_content == EB_JUSTIFY_SPACE_AROUND) { spread = rem / box->child_count; cx = ix + spread / 2; }
+    }
     int max_cross = 0, placed = 0;
     for (int i = 0; i < box->child_count; i++) {
         eb_layout_box_t *ch = box->children[i]; if (!ch) continue;
@@ -127,7 +133,7 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
             ch->width = w; ch->height = h;
             int sc = ch->y; for (int j = 0; j < ch->child_count; j++) compute_box(ch->children[j], ch->x, ch->y, ch->width, &sc);
             if (sc > ch->y + ch->height) ch->height = sc - ch->y;
-            cx = ch->x + ch->width + ch->style.margin.right + s->gap;
+            cx = ch->x + ch->width + ch->style.margin.right + s->gap + spread;
             int cross = ch->height + ch->style.margin.top + ch->style.margin.bottom;
             if (cross > max_cross) max_cross = cross;
         }
