@@ -165,11 +165,15 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
         } else {
             int ew = child->style.font_size * 8;
             if (child->node && child->node->type == EB_NODE_TEXT) ew = (int)strlen(child->node->text) * (child->style.font_size / 2);
+            const eb_computed_style_t *cs = &child->style;
+            bool inline_block = cs->display == EB_DISPLAY_INLINE_BLOCK;
+            if (inline_block && !cs->width_auto) ew = cs->width + cs->padding.left + cs->padding.right;
             if (line_x + ew > ix + cw && line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
             child->x = line_x; child->y = child_cursor; child->width = ew; child->height = child->style.font_size + 4;
             int sc = child->y;
             for (int j = 0; j < child->child_count; j++) compute_box(child->children[j], child->x, child->y, ew, &sc);
             if (sc > child->y + child->height) child->height = sc - child->y;
+            if (inline_block && !cs->height_auto) child->height = cs->height + cs->padding.top + cs->padding.bottom;
             line_x += child->width;
             if (child->height > line_height) line_height = child->height;
         }

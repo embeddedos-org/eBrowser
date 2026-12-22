@@ -36,6 +36,27 @@ TEST(test_layout_init_1920x1080) {
 
 // --- Tree Building ---
 
+TEST(test_inline_block_uses_css_size) {
+    const char *html = "<div><i style=\"display:inline-block;width:200px;height:50px;padding-left:10px\"></i>"
+                       "<i style=\"display:inline-block;width:30px;height:20px\"></i></div><p>z</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *div = root->children[0];
+    int w = div->children[0]->width, h = div->children[0]->height, x2 = div->children[1]->x, dh = div->height;
+    eb_dom_destroy(doc);
+    ASSERT(w == 210);
+    ASSERT(h == 50);
+    ASSERT(x2 == 210);
+    ASSERT(dh == 50);
+}
+
 TEST(test_build_simple_paragraph) {
     const char *html = "<html><body><p>Hello World</p></body></html>";
     eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
@@ -321,6 +342,7 @@ int main(void) {
     RUN(test_layout_init_800x480);
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
+    RUN(test_inline_block_uses_css_size);
     RUN(test_build_simple_paragraph);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);
