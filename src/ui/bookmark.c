@@ -130,6 +130,22 @@ static bool parse_bm_prefix(const char *line, int *id_out, eb_bm_type_t *type_ou
     return true;
 }
 
+/* Writes one field of a bookmarks line. Line breaks end a record and the
+ * loader takes the last '|' before the url as its start, so in a title a
+ * control character becomes a space, and in a url it and '|' are
+ * percent-encoded. */
+static bool write_field(FILE *f, const char *s, bool is_url) {
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        bool control = c < 0x20 || c == 0x7F;
+        int r;
+        if (is_url && (control || c == '|')) r = fprintf(f, "%%%02X", (unsigned)c);
+        else r = fputc(control ? ' ' : c, f);
+        if (r < 0) return false;
+    }
+    return true;
+}
+
 int eb_bm_save(const eb_bookmark_mgr_t *bm, const char *path) {
     if (!bm || !path) return -1;
     if (bm->load_errors > 0) {
@@ -149,7 +165,9 @@ int eb_bm_save(const eb_bookmark_mgr_t *bm, const char *path) {
     if (fprintf(f, "eBrowser Bookmarks v1\n") < 0) ok = false;
     for (int i = 0; ok && i < bm->count; i++) {
         const eb_bookmark_t *b = &bm->items[i];
-        if (fprintf(f, "%d|%d|%s|%s|%d\n", b->id, b->type, b->title, b->url, b->parent_id) < 0) ok = false;
+        if (fprintf(f, "%d|%d|", b->id, b->type) < 0 || !write_field(f, b->title, false) ||
+            fputc('|', f) == EOF || !write_field(f, b->url, true) ||
+            fprintf(f, "|%d\n", b->parent_id) < 0) ok = false;
     }
     if (fclose(f) != 0) ok = false;
     if (!ok) { remove(tmp); return -1; }
@@ -208,7 +226,7 @@ int eb_bm_load(eb_bookmark_mgr_t *bm, const char *path) {
         if (!f) return -1;
     }
     bm->load_errors = 0;
-    char line[4096];
+    char line[8192]; /* a url can grow threefold when it is encoded */
     int n = 0, errors = 0;
     /* The header identifies the file; a file without it is not a bookmarks
      * file (e.g. truncated to zero bytes) and nothing is loaded from it. */

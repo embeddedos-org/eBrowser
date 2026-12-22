@@ -19,6 +19,25 @@ TEST(test_init) {
     eb_bm_destroy(&bm);
 }
 
+TEST(test_save_with_separators_in_fields) {
+    static eb_bookmark_mgr_t bm;
+    eb_bm_init(&bm);
+
+    const char *path = "test_bm_separators.tmp";
+    static eb_bookmark_mgr_t in;
+    int a = eb_bm_add(&bm, "Two\nlines | piped", "https://example.com/?a=1|2", 1);
+    int b = eb_bm_add(&bm, "Next", "https://example.org/", 1);
+    ASSERT(eb_bm_save(&bm, path) == bm.count);
+    eb_bm_init(&in);
+    int n = eb_bm_load(&in, path);
+    remove(path);
+    ASSERT(n == bm.count);
+    ASSERT(in.load_errors == 0);
+    ASSERT(strcmp(eb_bm_get(&in, a)->title, "Two lines | piped") == 0);
+    ASSERT(strcmp(eb_bm_get(&in, a)->url, "https://example.com/?a=1%7C2") == 0);
+    ASSERT(strcmp(eb_bm_get(&in, b)->title, "Next") == 0);
+}
+
 TEST(test_add_bookmark) {
     static eb_bookmark_mgr_t bm;
     eb_bm_init(&bm);
@@ -493,6 +512,7 @@ TEST(test_export_html_parent_loop) {
 int main(void) {
     printf("=== Bookmark Tests ===\n");
     RUN(test_init); RUN(test_add_bookmark); RUN(test_add_folder);
+    RUN(test_save_with_separators_in_fields);
     RUN(test_remove_bookmark); RUN(test_update_bookmark);
     RUN(test_exists_url); RUN(test_search); RUN(test_get_children);
     RUN(test_tags); RUN(test_move); RUN(test_get_nonexistent);
