@@ -10,7 +10,10 @@ bool eb_plugin_register(eb_plugin_manager_t *mgr, const eb_plugin_t *plugin) {
     if (eb_plugin_find(mgr, plugin->name)) return false;
     mgr->plugins[mgr->count] = *plugin;
     mgr->plugins[mgr->count].enabled = true;
-    if (plugin->init) plugin->init(mgr->plugins[mgr->count].user_data);
+    if (plugin->init && !plugin->init(mgr->plugins[mgr->count].user_data)) {
+        memset(&mgr->plugins[mgr->count], 0, sizeof(eb_plugin_t));
+        return false;
+    }
     mgr->count++;
     return true;
 }
