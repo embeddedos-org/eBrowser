@@ -107,6 +107,42 @@ int eb_css_compute_specificity(const char *selector) {
     return (ids*100)+(classes*10)+elements;
 }
 
+/* The rule just added may hold a list ("h1, h2"). Each selector becomes a rule
+ * of its own, with its own specificity. Commas inside (), [] and quotes do not
+ * separate. Selectors that no longer fit in the table are dropped. */
+static void split_selector_list(eb_stylesheet_t *ss) {
+    eb_css_rule_t *first = &ss->rules[ss->rule_count - 1];
+    char list[EB_CSS_MAX_SELECTOR];
+    memcpy(list, first->selector, sizeof(list));
+    char *start = list, quote = 0;
+    int depth = 0;
+    bool more = true, used_first = false;
+    for (char *p = list; more; p++) {
+        char c = *p;
+        if (c && quote) { if (c == quote) quote = 0; continue; }
+        if (c == '"' || c == '\'') { quote = c; continue; }
+        if (c == '(' || c == '[') depth++;
+        else if ((c == ')' || c == ']') && depth > 0) depth--;
+        if (c && (c != ',' || depth > 0)) continue;
+        more = c != '\0';
+        *p = '\0';
+        trim(start);
+        if (*start) {
+            eb_css_rule_t *rule = first;
+            if (used_first) {
+                if (ss->rule_count >= EB_CSS_MAX_RULES) return;
+                rule = &ss->rules[ss->rule_count++];
+                *rule = *first;
+            }
+            memset(rule->selector, 0, sizeof(rule->selector));
+            memcpy(rule->selector, start, strlen(start));
+            rule->specificity = eb_css_compute_specificity(start);
+            used_first = true;
+        }
+        start = p + 1;
+    }
+}
+
 eb_computed_style_t eb_css_default_style(const char *tag) {
     eb_computed_style_t s;
     memset(&s, 0, sizeof(s));
@@ -252,6 +288,7 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
         }
         if (pos<len&&css[pos]=='}') pos++;
         ss->rule_count++;
+        split_selector_list(ss);
     }
     return true;
 }
