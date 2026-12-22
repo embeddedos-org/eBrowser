@@ -150,6 +150,10 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
 
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
+    /* Property names are ASCII case-insensitive. */
+    char lower[EB_CSS_MAX_VALUE]; size_t n=0;
+    for (; name[n]&&n<sizeof(lower)-1; n++) lower[n]=(name[n]>='A'&&name[n]<='Z')?(char)(name[n]+('a'-'A')):name[n];
+    lower[n]='\0'; name=lower;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
      * leaves the property as it was, as CSS ignores an invalid declaration. */
     if (strcmp(name,"color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->color=c; }
