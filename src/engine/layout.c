@@ -93,6 +93,12 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
     if (s->height_auto) box->height = (cy - iy) + s->padding.top + s->padding.bottom;
 }
 
+/* Moves a box that is already laid out, with everything inside it. */
+static void shift_down(eb_layout_box_t *box, int dy) {
+    box->y += dy;
+    for (int i = 0; i < box->child_count; i++) if (box->children[i]) shift_down(box->children[i], dy);
+}
+
 static void compute_flex(eb_layout_box_t *box, int container_width) {
     eb_computed_style_t *s = &box->style;
     int ix = box->x + s->padding.left, iy = box->y + s->padding.top;
@@ -130,6 +136,14 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
             cx = ch->x + ch->width + ch->style.margin.right + s->gap;
             int cross = ch->height + ch->style.margin.top + ch->style.margin.bottom;
             if (cross > max_cross) max_cross = cross;
+        }
+    }
+    if (!is_col && (s->align_items == EB_ALIGN_CENTER || s->align_items == EB_ALIGN_FLEX_END)) {
+        int line = s->height_auto ? max_cross : s->height;
+        for (int i = 0; i < box->child_count; i++) {
+            eb_layout_box_t *ch = box->children[i]; if (!ch) continue;
+            int space = line - (ch->height + ch->style.margin.top + ch->style.margin.bottom);
+            shift_down(ch, s->align_items == EB_ALIGN_CENTER ? space / 2 : space);
         }
     }
     if (s->height_auto) { int h = is_col ? (cy - iy) : max_cross; box->height = h + s->padding.top + s->padding.bottom; }
