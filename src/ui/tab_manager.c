@@ -174,6 +174,7 @@ void eb_tabmgr_auto_hibernate(eb_tab_manager_t *tm, int sec) {
     uint64_t now = tab_now();
     for (int i = 0; i < tm->tab_count; i++) {
         if (i == tm->active_tab) continue;
+        if (tm->split_active && (tm->tabs[i].id == tm->split_left || tm->tabs[i].id == tm->split_right)) continue;
         if (tm->tabs[i].pinned || tm->tabs[i].hibernated) continue;
         if (now - tm->tabs[i].last_accessed > (uint64_t)sec)
             eb_tabmgr_hibernate(tm, tm->tabs[i].id);
