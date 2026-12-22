@@ -27,6 +27,24 @@ TEST(test_layout_init_320x240) {
     ASSERT(ctx.viewport_height == 240);
 }
 
+TEST(test_percent_width) {
+    const char *html = "<div style=\"width:50%\"><p style=\"width:25%;margin:0\">x</p></div><div style=\"width:50px\">y</div>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    static eb_layout_context_t ctx;
+    static eb_stylesheet_t ss;
+    eb_layout_init(&ctx, 800, 480);
+    eb_css_init_stylesheet(&ss);
+    eb_layout_box_t *root = eb_layout_build(&ctx, doc, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    int half = root->children[0]->width, quarter = root->children[0]->children[0]->width, px = root->children[1]->width;
+    eb_dom_destroy(doc);
+    ASSERT(half == 400);
+    ASSERT(quarter == 100);
+    ASSERT(px == 50);
+}
+
 TEST(test_layout_init_1920x1080) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 1920, 1080);
@@ -320,6 +338,7 @@ int main(void) {
     printf("=== Layout Engine Tests ===\n");
     RUN(test_layout_init_800x480);
     RUN(test_layout_init_320x240);
+    RUN(test_percent_width);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
     RUN(test_build_nested_divs);

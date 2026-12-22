@@ -145,6 +145,7 @@ typedef struct {
     eb_align_items_t    align_items;
     int                 flex_grow;
     int                 gap;
+    int                 width_percent;  /* width in percent of the container, 0 when width is in px */
 } eb_computed_style_t;
 
 typedef struct {

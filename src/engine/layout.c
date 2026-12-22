@@ -139,7 +139,7 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
     if (!box) return;
     eb_computed_style_t *s = &box->style;
     int cw = container_width - s->margin.left - s->margin.right - s->padding.left - s->padding.right;
-    if (!s->width_auto) cw = s->width;
+    if (!s->width_auto) cw = s->width_percent ? container_width * s->width_percent / 100 : s->width;
     box->x = container_x + s->margin.left;
     box->y = *cursor_y + s->margin.top;
     box->width = cw + s->padding.left + s->padding.right;
