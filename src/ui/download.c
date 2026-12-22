@@ -76,7 +76,9 @@ bool eb_dl_retry(eb_download_mgr_t *dm, int id) {
     eb_download_t *d = find_dl(dm, id);
     if (!d || d->state != EB_DL_FAILED) return false;
     d->state = EB_DL_DOWNLOADING; d->retry_count++;
-    d->downloaded_bytes = 0; dm->active_count++; return true;
+    d->downloaded_bytes = 0; d->progress_percent = 0; d->speed_bps = 0;
+    d->error[0] = '\0'; d->started_at = dl_now();
+    dm->active_count++; return true;
 }
 
 bool eb_dl_remove(eb_download_mgr_t *dm, int id) {
