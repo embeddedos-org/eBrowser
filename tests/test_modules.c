@@ -14,6 +14,16 @@ static int s_pass = 0, s_fail = 0;
 #define RUN(name) do { printf("  %s... ", #name); name(); printf("PASS\n"); s_pass++; } while(0)
 #define ASSERT(cond) do { if(!(cond)) { printf("FAIL: %s:%d: %s\n", __FILE__, __LINE__, #cond); s_fail++; return; } } while(0)
 
+TEST(test_js_interval_keeps_the_remainder) {
+    static eb_js_ctx_t ctx;
+    eb_js_init(&ctx, NULL);
+    ASSERT(eb_js_set_interval(&ctx, "console.log(\"t\")", 100) > 0);
+    for (int i = 0; i < 20; i++) eb_js_tick(&ctx, 60);
+    /* 1200 ms: 12 calls. */
+    ASSERT(strlen(eb_js_get_console_output(&ctx)) == 2 * 12);
+    eb_js_deinit(&ctx);
+}
+
 TEST(test_js_init) {
     eb_js_ctx_t ctx;
     ASSERT(eb_js_init(&ctx, NULL));
@@ -223,6 +233,7 @@ int main(void) {
     RUN(test_metrics);
     RUN(test_plugin_system);
     RUN(test_permissions);
+    RUN(test_js_interval_keeps_the_remainder);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
