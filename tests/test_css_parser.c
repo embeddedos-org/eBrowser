@@ -113,6 +113,17 @@ TEST(test_default_inline_elements) {
     }
 }
 
+TEST(test_custom_element_selector) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "my-card { color: red; } my-card.big { font-size: 20px; } my { color: blue; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(eb_css_resolve_style(&ss, "my-card", NULL, NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "my-card", NULL, "big").font_size == 20);
+    ASSERT(eb_css_resolve_style(&ss, "my", NULL, NULL).color.b == 255);
+}
+
 TEST(test_default_heading_sizes) {
     ASSERT(eb_css_default_style("h1").font_size == 32);
     ASSERT(eb_css_default_style("h2").font_size == 24);
@@ -470,6 +481,7 @@ int main(void) {
     RUN(test_parse_length_whitespace);
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);
+    RUN(test_custom_element_selector);
     RUN(test_default_heading_sizes);
     RUN(test_default_heading_bold);
     RUN(test_default_bold_tags);
