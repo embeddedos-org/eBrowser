@@ -296,8 +296,8 @@ static bool selector_matches(const char *selector, const char *tag, const char *
 typedef struct { int specificity; int rule_index; } eb_rule_match_t;
 static int compare_matches(const void *a, const void *b) { const eb_rule_match_t *ma=(const eb_rule_match_t *)a; const eb_rule_match_t *mb=(const eb_rule_match_t *)b; if (ma->specificity!=mb->specificity) return ma->specificity-mb->specificity; return ma->rule_index-mb->rule_index; }
 
-eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
-    eb_computed_style_t s = eb_css_default_style(tag);
+/* Applies the matching rules of ss on top of the starting style s. */
+static eb_computed_style_t resolve_onto(eb_computed_style_t s, const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
     if (!ss) return s;
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
     for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
@@ -306,12 +306,19 @@ eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *
     return s;
 }
 
+eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+    return resolve_onto(eb_css_default_style(tag), ss, tag, id, class_name);
+}
+
+/* An inherited property takes the parent's value unless the tag's default
+ * style sets it. The author rules then apply on top, so a rule wins even when
+ * it sets a property to its initial value. */
 eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, const eb_computed_style_t *parent_style) {
-    eb_computed_style_t s = eb_css_resolve_style(ss, tag, id, class_name);
+    eb_computed_style_t s = eb_css_default_style(tag);
     if (parent_style) {
-        eb_computed_style_t def = eb_css_default_style(tag);
+        eb_computed_style_t def = eb_css_default_style(NULL);
         if (s.color.r==def.color.r&&s.color.g==def.color.g&&s.color.b==def.color.b&&s.color.a==def.color.a) s.color=parent_style->color;
-        if (s.font_size==def.font_size&&parent_style->font_size!=16) s.font_size=parent_style->font_size;
+        if (s.font_size==def.font_size) s.font_size=parent_style->font_size;
         if (s.font_weight==def.font_weight) s.font_weight=parent_style->font_weight;
         if (s.font_style==def.font_style) s.font_style=parent_style->font_style;
         if (s.text_align==def.text_align) s.text_align=parent_style->text_align;
@@ -319,7 +326,7 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, co
         if (s.list_style==EB_LIST_STYLE_NONE&&parent_style->list_style!=EB_LIST_STYLE_NONE) s.list_style=parent_style->list_style;
         if (s.text_transform==EB_TEXT_TRANSFORM_NONE) s.text_transform=parent_style->text_transform;
     }
-    return s;
+    return resolve_onto(s, ss, tag, id, class_name);
 }
 
 void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css) {
