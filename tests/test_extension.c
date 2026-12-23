@@ -170,6 +170,43 @@ TEST(test_context_menus) {
     ASSERT(eb_ext_remove_menu(&ext, "nonexistent") == false);
 }
 
+TEST(test_manifest_content_scripts) {
+    static eb_extension_t ext;
+    const char *json = "{\"name\": \"X\", \"content_scripts\": [{\"matches\": [\"https://a.com/*\"], \"exclude_matches\": [\"https://a.com/no/*\"], \"js\": [\"a.js\", \"b.js\"], \"run_at\": \"document_start\"}, {\"matches\": [\"https://b.com/*\"], \"css\": [\"b.css\"], \"all_frames\": true}]}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(ext.cs_count == 2);
+    ASSERT(ext.content_scripts[0].js_count == 2);
+    ASSERT(strcmp(ext.content_scripts[0].js_files[1], "b.js") == 0);
+    ASSERT(ext.content_scripts[0].css_count == 0);
+    ASSERT(ext.content_scripts[0].run_at == EB_CS_DOCUMENT_START);
+    ASSERT(ext.content_scripts[0].all_frames == false);
+    ASSERT(ext.content_scripts[1].run_at == EB_CS_DOCUMENT_IDLE);
+    ASSERT(ext.content_scripts[1].all_frames == true);
+    ASSERT(eb_ext_should_inject(&ext, "https://a.com/x", 0) == true);
+    ASSERT(eb_ext_should_inject(&ext, "https://a.com/no/x", 0) == false);
+    ASSERT(eb_ext_should_inject(&ext, "https://a.com/x", 1) == false);
+    ASSERT(eb_ext_should_inject(&ext, "https://b.com/", 1) == true);
+}
+
+TEST(test_manifest_too_many_excludes) {
+    static eb_extension_t ext;
+    static char json[4096];
+    size_t n = (size_t)snprintf(json, sizeof(json), "{\"name\": \"X\", \"content_scripts\": [{\"matches\": [\"https://a.com/*\"], \"js\": [\"a.js\"], \"exclude_matches\": [");
+    for (int i = 0; i < EB_EXT_MAX_MATCHES + 1; i++)
+        n += (size_t)snprintf(json + n, sizeof(json) - n, "%s\"https://a.com/%d\"", i ? "," : "", i);
+    snprintf(json + n, sizeof(json) - n, "]}]}");
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    char url[64];
+    snprintf(url, sizeof(url), "https://a.com/%d", EB_EXT_MAX_MATCHES);
+    ASSERT(eb_ext_should_inject(&ext, url, 0) == false);
+    memset(&ext, 0, sizeof(ext));
+    snprintf(json, sizeof(json), "{\"name\": \"X\", \"content_scripts\": [{\"matches\": [\"https://a.com/%0300d/only\"], \"js\": [\"a.js\"]}]}", 0);
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    char long_url[400];
+    snprintf(long_url, sizeof(long_url), "https://a.com/%0300d/other", 0);
+    ASSERT(eb_ext_should_inject(&ext, long_url, 0) == false);
+}
+
 TEST(test_messaging) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp");
@@ -214,6 +251,8 @@ int main(void) {
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);
+    RUN(test_manifest_content_scripts);
+    RUN(test_manifest_too_many_excludes);
     RUN(test_alarms); RUN(test_alarms_no_permission);
     RUN(test_context_menus); RUN(test_messaging); RUN(test_find_extension);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
