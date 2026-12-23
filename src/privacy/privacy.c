@@ -113,12 +113,13 @@ bool eb_priv_should_allow_cookie(const eb_privacy_t *p, const char *dom,
     if (p->mode == EB_PRIV_INCOGNITO || p->mode == EB_PRIV_TOR_MODE) {
         if (tp) { return false; }
     }
+    /* Exceptions belong to the normal session and do not weaken other modes. */
+    if (p->mode == EB_PRIV_NORMAL && dom && eb_priv_is_exception(p, dom)) return true;
     switch (p->cookie_policy) {
     case EB_COOKIE_BLOCK_ALL: return false;
     case EB_COOKIE_BLOCK_THIRD_PARTY: if (tp) return false; break;
     default: break;
     }
-    if (dom && eb_priv_is_exception(p, dom)) return true;
     return true;
 }
 
