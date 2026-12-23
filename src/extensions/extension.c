@@ -185,6 +185,7 @@ bool eb_ext_install(eb_ext_manager_t *m, const char *path) {
     bool ok = eb_ext_parse_manifest(ext, json, rd);
     free(json);
     if (!ok) return false;
+    if (eb_ext_find(m, ext->id)) return false;  /* use eb_ext_reload() to update */
 
     strncpy(ext->install_path, path, EB_EXT_MAX_PATH-1);
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);

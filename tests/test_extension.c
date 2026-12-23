@@ -121,6 +121,27 @@ TEST(test_storage_no_permission) {
     ASSERT(eb_ext_storage_set(&ext, "key", "val") == false);
 }
 
+/* Writes manifest.json into the current directory, which the tests install as
+ * an extension folder. */
+static bool write_manifest(const char *json) {
+    FILE *f = fopen("manifest.json", "w");
+    if (!f) return false;
+    fputs(json, f);
+    return fclose(f) == 0;
+}
+
+TEST(test_install_twice) {
+    static eb_ext_manager_t mgr;
+    eb_ext_mgr_init(&mgr, ".");
+    ASSERT(write_manifest("{\"name\": \"Twice\"}"));
+    bool first = eb_ext_install(&mgr, ".");
+    bool second = eb_ext_install(&mgr, ".");
+    remove("manifest.json");
+    ASSERT(first == true);
+    ASSERT(second == false);
+    ASSERT(mgr.count == 1);
+}
+
 TEST(test_storage_clear) {
     static eb_extension_t ext;
     memset(&ext, 0, sizeof(ext));
@@ -210,6 +231,7 @@ int main(void) {
     RUN(test_mgr_init); RUN(test_parse_permission);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
+    RUN(test_install_twice);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
