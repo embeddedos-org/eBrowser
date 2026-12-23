@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Plus, BookOpen, Clock, Download, Settings, Printer, Share2,
@@ -15,6 +15,12 @@ interface Props {
 export default function BrowserMenu({ onClose }: Props) {
   const { t } = useTranslation();
   const store = useBrowserStore();
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
   const activeTab = store.getActiveTab();
 
   const navigate = (url: string) => {
