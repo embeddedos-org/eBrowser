@@ -170,6 +170,14 @@ TEST(test_context_menus) {
     ASSERT(eb_ext_remove_menu(&ext, "nonexistent") == false);
 }
 
+TEST(test_manifest_optional_permissions) {
+    static eb_extension_t ext;
+    const char *json = "{\"name\": \"X\", \"permissions\": [\"tabs\"], \"optional_permissions\": [\"history\", \"bookmarks\"]}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(ext.optional_permissions == (EB_PERM_HISTORY | EB_PERM_BOOKMARKS));
+    ASSERT(ext.permissions == EB_PERM_TABS);
+}
+
 TEST(test_messaging) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp");
@@ -214,6 +222,7 @@ int main(void) {
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);
+    RUN(test_manifest_optional_permissions);
     RUN(test_alarms); RUN(test_alarms_no_permission);
     RUN(test_context_menus); RUN(test_messaging); RUN(test_find_extension);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
