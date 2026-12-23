@@ -93,6 +93,20 @@ TEST(test_parse_length_whitespace) {
 
 // --- Default Styles ---
 
+TEST(test_font_shorthand) {
+    eb_computed_style_t s = eb_css_default_style("p");
+    eb_css_apply_inline_style(&s, "font: italic bold 20px/30px Arial, sans-serif");
+    ASSERT(s.font_size == 20 && s.line_height == 30);
+    ASSERT(s.font_weight == EB_FONT_WEIGHT_BOLD && s.font_style == EB_FONT_STYLE_ITALIC);
+    eb_css_apply_inline_style(&s, "font: Arial");   /* no size: invalid */
+    ASSERT(s.font_size == 20 && s.font_weight == EB_FONT_WEIGHT_BOLD);
+    eb_css_apply_inline_style(&s, "font: 700 12px \"Comic Sans\"");
+    ASSERT(s.font_size == 12 && s.line_height == 0);
+    ASSERT(s.font_weight == EB_FONT_WEIGHT_BOLD && s.font_style == EB_FONT_STYLE_NORMAL);
+    eb_css_apply_inline_style(&s, "font: 14px serif");
+    ASSERT(s.font_size == 14 && s.font_weight == EB_FONT_WEIGHT_NORMAL);
+}
+
 TEST(test_default_block_elements) {
     const char *block[] = {"div","p","h1","h2","h3","h4","h5","h6","ul","ol",
                            "section","article","header","footer","nav","main",
@@ -469,6 +483,7 @@ int main(void) {
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);
     RUN(test_default_block_elements);
+    RUN(test_font_shorthand);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);
     RUN(test_default_heading_bold);
