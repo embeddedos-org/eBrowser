@@ -177,25 +177,33 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
     return token;
 }
 
+static void append_raw_text(eb_dom_node_t *parent, const char *text) {
+    eb_dom_node_t *txt = eb_dom_create_text(text);
+    if (txt && !eb_dom_append_child(parent, txt)) eb_dom_destroy(txt);
+}
+
 static void parse_raw_text_content(eb_tokenizer_t *tok, const char *tag, eb_dom_node_t *parent) {
     char end_tag[EB_DOM_MAX_TAG_LEN + 4];
     snprintf(end_tag, sizeof(end_tag), "</%s>", tag);
     size_t end_len = strlen(end_tag);
     char buf[EB_DOM_MAX_TEXT_LEN] = {0};
     size_t bi = 0;
-    while (tok->pos < tok->len && bi < EB_DOM_MAX_TEXT_LEN - 1) {
+    while (tok->pos < tok->len) {
         if (tok->pos + end_len <= tok->len &&
             strncasecmp(tok->input + tok->pos, end_tag, end_len) == 0) {
             tok->pos += end_len;
             break;
         }
+        if (bi == EB_DOM_MAX_TEXT_LEN - 1) {
+            /* A text node is full: the text goes on in the next one. */
+            buf[bi] = '\0';
+            append_raw_text(parent, buf);
+            bi = 0;
+        }
         buf[bi++] = tok->input[tok->pos++];
     }
     buf[bi] = '\0';
-    if (bi > 0) {
-        eb_dom_node_t *txt = eb_dom_create_text(buf);
-        if (txt) eb_dom_append_child(parent, txt);
-    }
+    if (bi > 0) append_raw_text(parent, buf);
 }
 
 eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
