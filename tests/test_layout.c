@@ -20,6 +20,27 @@ TEST(test_layout_init_800x480) {
     ASSERT(ctx.box_count == 0);
 }
 
+TEST(test_huge_lengths_do_not_overflow) {
+    const char *html =
+        "<div style=\"width:2147483647px;padding:10px\">x</div>"
+        "<div style=\"margin:99999999999999999999px\"><p style=\"font-size:2000000000px\">some text</p></div>"
+        "<div style=\"margin-left:-2147483648px\">y</div>";
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    ASSERT(dom != NULL);
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    static eb_layout_context_t ctx;
+    eb_layout_init(&ctx, 800, 480);
+    eb_layout_box_t *root = eb_layout_build(&ctx, dom, &ss);
+    ASSERT(root != NULL);
+    eb_layout_compute(&ctx, root);
+    ASSERT(ctx.box_count > 1 && ctx.boxes[1].width == 100020);
+    ASSERT(eb_css_parse_length("2147483647px") == 100000);
+    ASSERT(eb_css_parse_length("-99999999999999999999") == -100000);
+    ASSERT(eb_css_parse_length(" 42px") == 42);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_layout_init_320x240) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 320, 240);
@@ -336,6 +357,7 @@ int main(void) {
     RUN(test_layout_blog_post);
     RUN(test_layout_with_css);
     RUN(test_layout_small_viewport);
+    RUN(test_huge_lengths_do_not_overflow);
     RUN(test_table_cell_padding_counted_once);
     RUN(test_table_row_height_uses_tallest_padded_cell);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
