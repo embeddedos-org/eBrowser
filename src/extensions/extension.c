@@ -369,16 +369,25 @@ void eb_ext_disconnect(eb_ext_manager_t *m, int port_id) {
 
 /* --- Alarms --- */
 int eb_ext_create_alarm(eb_extension_t *e, const char *name, double delay, double period) {
-    if (!e || !name || e->alarm_count >= EB_EXT_MAX_ALARMS) return -1;
+    if (!e || !name) return -1;
     if (!(e->permissions & EB_PERM_ALARMS)) return -1;
-    eb_ext_alarm_t *a = &e->alarms[e->alarm_count];
+    int slot = -1;
+    for (int i = 0; i < e->alarm_count; i++) {
+        if (strncmp(e->alarms[i].name, name, sizeof(e->alarms[i].name) - 1) == 0) { slot = i; break; }
+        if (slot < 0 && !e->alarms[i].active) slot = i;
+    }
+    if (slot < 0) {
+        if (e->alarm_count >= EB_EXT_MAX_ALARMS) return -1;
+        slot = e->alarm_count++;
+    }
+    eb_ext_alarm_t *a = &e->alarms[slot];
+    memset(a, 0, sizeof(*a));
     strncpy(a->name, name, 63);
     a->delay_min = delay; a->period_min = period;
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     a->scheduled = (uint64_t)ts.tv_sec + (uint64_t)(delay * 60);
     a->active = true;
-    e->alarm_count++;
-    return e->alarm_count - 1;
+    return slot;
 }
 
 bool eb_ext_clear_alarm(eb_extension_t *e, const char *name) {

@@ -114,6 +114,24 @@ TEST(test_storage_api) {
     ASSERT(eb_ext_storage_remove(&ext, "theme") == false); /* Already removed */
 }
 
+TEST(test_alarm_slots) {
+    static eb_extension_t ext;
+    memset(&ext, 0, sizeof(ext));
+    ext.permissions = EB_PERM_ALARMS;
+    ASSERT(eb_ext_create_alarm(&ext, "sync", 1.0, 1.0) == 0);
+    ASSERT(eb_ext_clear_alarm(&ext, "sync") == true);
+    ASSERT(eb_ext_create_alarm(&ext, "sync", 1.0, 5.0) == 0);
+    ASSERT(ext.alarms[0].period_min == 5.0);
+    ASSERT(eb_ext_clear_alarm(&ext, "sync") == true);
+    for (int i = 0; i < ext.alarm_count; i++) ASSERT(ext.alarms[i].active == false);
+    for (int i = 0; i < EB_EXT_MAX_ALARMS * 2; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "a%d", i);
+        ASSERT(eb_ext_create_alarm(&ext, name, 1.0, 0) >= 0);
+        ASSERT(eb_ext_clear_alarm(&ext, name) == true);
+    }
+}
+
 TEST(test_storage_no_permission) {
     static eb_extension_t ext;
     memset(&ext, 0, sizeof(ext));
@@ -209,6 +227,7 @@ int main(void) {
     printf("=== Extension Tests ===\n");
     RUN(test_mgr_init); RUN(test_parse_permission);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
+    RUN(test_alarm_slots);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
