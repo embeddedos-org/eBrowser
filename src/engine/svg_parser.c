@@ -59,13 +59,40 @@ static bool find_attr(const char *ts, const char *te, const char *name, char *ou
     return false;
 }
 
+/* Finds a presentation property: in the style attribute first, then as an attribute. */
+static bool find_property(const char *ts, const char *te, const char *name, char *out, size_t out_size) {
+    char style[512];
+    size_t nlen = strlen(name);
+    if (find_attr(ts, te, "style", style, sizeof(style))) {
+        for (const char *p = style; *p; ) {
+            while (*p == ';' || isspace((unsigned char)*p)) p++;
+            size_t len = strcspn(p, ";");
+            const char *v = p + nlen, *stop = p + len;
+            if (len > nlen && strncasecmp(p, name, nlen) == 0) {
+                while (v < stop && isspace((unsigned char)*v)) v++;
+                if (v < stop && *v == ':') {
+                    v++;
+                    while (v < stop && isspace((unsigned char)*v)) v++;
+                    while (stop > v && isspace((unsigned char)stop[-1])) stop--;
+                    size_t n = (size_t)(stop - v) < out_size - 1 ? (size_t)(stop - v) : out_size - 1;
+                    memcpy(out, v, n);
+                    out[n] = '\0';
+                    return true;
+                }
+            }
+            p += len;
+        }
+    }
+    return find_attr(ts, te, name, out, out_size);
+}
+
 static int get_int_attr(const char *ts, const char *te, const char *name, int def) {
     char buf[64]; if (find_attr(ts,te,name,buf,sizeof(buf))) return atoi(buf); return def;
 }
 
 static eb_color_t get_color_attr(const char *ts, const char *te, const char *name, eb_color_t def, bool *found) {
     char buf[64];
-    if (find_attr(ts,te,name,buf,sizeof(buf))) {
+    if (find_property(ts,te,name,buf,sizeof(buf))) {
         if (strcasecmp(buf,"none")==0) { if (found) *found=false; return def; }
         if (found) *found=true; return eb_css_parse_color(buf);
     }
@@ -138,7 +165,8 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
         memset(sh, 0, sizeof(eb_svg_shape_t));
         sh->fill=get_color_attr(tcs,tce,"fill",(eb_color_t){0,0,0,255},&sh->has_fill);
         sh->stroke=get_color_attr(tcs,tce,"stroke",(eb_color_t){0,0,0,255},&sh->has_stroke);
-        sh->stroke_width=get_int_attr(tcs,tce,"stroke-width",1);
+        char width[64];
+        sh->stroke_width=find_property(tcs,tce,"stroke-width",width,sizeof(width))?atoi(width):1;
         if(!sh->has_fill&&!sh->has_stroke){sh->has_fill=true;sh->fill=(eb_color_t){0,0,0,255};}
         if (strcmp(tag,"rect")==0) { sh->type=EB_SVG_RECT; sh->data.rect.x=get_int_attr(tcs,tce,"x",0); sh->data.rect.y=get_int_attr(tcs,tce,"y",0); sh->data.rect.width=get_int_attr(tcs,tce,"width",0); sh->data.rect.height=get_int_attr(tcs,tce,"height",0); sh->data.rect.rx=get_int_attr(tcs,tce,"rx",0); sh->data.rect.ry=get_int_attr(tcs,tce,"ry",0); svg->shape_count++; }
         else if (strcmp(tag,"circle")==0) { sh->type=EB_SVG_CIRCLE; sh->data.circle.cx=get_int_attr(tcs,tce,"cx",0); sh->data.circle.cy=get_int_attr(tcs,tce,"cy",0); sh->data.circle.r=get_int_attr(tcs,tce,"r",0); svg->shape_count++; }
