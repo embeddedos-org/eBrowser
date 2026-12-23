@@ -225,13 +225,37 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"gap")==0) s->gap=eb_css_parse_length(value);
 }
 
+/* css is the text after "@media", up to the '{'. True when the list has a media
+ * type that always applies here: screen or all, without a condition. */
+static bool media_always_applies(const char *css, size_t len) {
+    size_t pos = 0;
+    while (pos <= len) {
+        char q[32] = {0};
+        size_t n = 0;
+        while (pos < len && isspace((unsigned char)css[pos])) pos++;
+        for (; pos < len && css[pos] != ','; pos++) { if (n < sizeof(q) - 1) q[n] = css[pos]; n++; }
+        pos++;
+        trim(q);
+        const char *type = strncasecmp(q, "only ", 5) == 0 ? q + 5 : q;
+        if (n < sizeof(q) && (strcasecmp(type, "screen") == 0 || strcasecmp(type, "all") == 0)) return true;
+    }
+    return false;
+}
+
 bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
     if (!ss||!css||len==0) return false;
     size_t pos = 0;
+    int open_media = 0;
     while (pos < len && ss->rule_count < EB_CSS_MAX_RULES) {
         while (pos < len && isspace((unsigned char)css[pos])) pos++;
         if (pos >= len) break;
         if (css[pos]=='/'&&pos+1<len&&css[pos+1]=='*') { pos+=2; while (pos+1<len&&!(css[pos]=='*'&&css[pos+1]=='/')) pos++; if (pos+1<len) pos+=2; continue; }
+        if (css[pos]=='}'&&open_media>0) { open_media--; pos++; continue; }
+        if (len-pos>6&&strncasecmp(css+pos,"@media",6)==0) {
+            size_t open = pos+6;
+            while (open<len&&css[open]!='{'&&css[open]!=';') open++;
+            if (open<len&&css[open]=='{'&&media_always_applies(css+pos+6,open-pos-6)) { open_media++; pos=open+1; continue; }
+        }
         if (css[pos]=='@') { while (pos<len&&css[pos]!='{') pos++; if (pos<len) { pos++; int depth=1; while (pos<len&&depth>0) { if (css[pos]=='{') depth++; else if (css[pos]=='}') depth--; pos++; } } continue; }
         char sel[EB_CSS_MAX_SELECTOR]={0}; size_t si=0;
         while (pos<len&&css[pos]!='{'&&si<EB_CSS_MAX_SELECTOR-1) sel[si++]=css[pos++];

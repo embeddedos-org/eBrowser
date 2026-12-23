@@ -436,6 +436,24 @@ TEST(test_resolve_background_shorthand_color) {
     ASSERT(s.background_color.r == 0 && s.background_color.g == 0 && s.background_color.b == 128);
 }
 
+TEST(test_media_screen_applies) {
+    const char *css =
+        "@media screen { p { color: red; } b { color: lime; } } @media print { p { color: blue; } }"
+        "@media print, only screen { i { color: red; } } @media screen and (min-width: 9999px) { h1 { color: red; } }"
+        "@media ALL{ h2 { color: red } } h3 { color: red; }";
+    static const struct { const char *tag; int r, g, b; } want[] = {
+        {"p", 255, 0, 0}, {"b", 0, 255, 0}, {"i", 255, 0, 0}, {"h1", 0, 0, 0}, {"h2", 255, 0, 0}, {"h3", 255, 0, 0},
+    };
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 5);
+    for (size_t i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+        eb_color_t c = eb_css_resolve_style(&ss, want[i].tag, NULL, NULL).color;
+        ASSERT(c.r == want[i].r && c.g == want[i].g && c.b == want[i].b);
+    }
+}
+
 TEST(test_resolve_unknown_color_value_is_ignored) {
     const char *css =
         "div { background-color: yellow; border-color: blue; color: green; }"
@@ -504,6 +522,7 @@ int main(void) {
     RUN(test_resolve_border);
     RUN(test_resolve_background_none_is_transparent);
     RUN(test_resolve_background_shorthand_color);
+    RUN(test_media_screen_applies);
     RUN(test_resolve_unknown_color_value_is_ignored);
     RUN(test_inline_unknown_color_value_is_ignored);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
