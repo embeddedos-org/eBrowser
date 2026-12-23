@@ -120,6 +120,10 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
             skip_whitespace(tok);
             parse_attr_value(tok, value, EB_DOM_MAX_ATTR_LEN);
         }
+        bool repeated = false; /* the first one counts */
+        for (int i = 0; i < token->attr_count; i++)
+            if (strcmp(token->attrs[i].name, name) == 0) { repeated = true; break; }
+        if (repeated) continue;
         strncpy(token->attrs[token->attr_count].name, name, EB_DOM_MAX_TAG_LEN - 1);
         strncpy(token->attrs[token->attr_count].value, value, EB_DOM_MAX_ATTR_LEN - 1);
         token->attr_count++;

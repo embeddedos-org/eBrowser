@@ -405,6 +405,18 @@ TEST(test_parse_semantic_html5) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_first_of_repeated_attributes_is_kept) {
+    const char *html = "<a href=\"/good\" HREF=\"/other\" class=\"c\">x</a>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *a = eb_dom_find_by_tag(doc, "a");
+    ASSERT(a != NULL);
+    ASSERT(a->attr_count == 2);
+    ASSERT(strcmp(eb_dom_get_attribute(a, "href"), "/good") == 0);
+    ASSERT(strcmp(eb_dom_get_attribute(a, "class"), "c") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_lt_not_followed_by_tag_name_is_text) {
     /* "<" opens a tag only before a letter, "/", "!" or "?"; otherwise it
      * is part of the text (HTML "tag open state"). */
@@ -492,6 +504,7 @@ int main(void) {
     RUN(test_parse_semantic_html5);
     RUN(test_tokenizer_lt_not_followed_by_tag_name_is_text);
     RUN(test_tokenizer_lt_text_then_tag);
+    RUN(test_first_of_repeated_attributes_is_kept);
     RUN(test_parse_lt_in_text_keeps_text);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
