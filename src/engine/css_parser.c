@@ -148,6 +148,30 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+/* font: [style, variant, weight or stretch]* size[/line-height] family */
+static void apply_font_shorthand(eb_computed_style_t *s, const char *value) {
+    eb_font_weight_t weight = EB_FONT_WEIGHT_NORMAL;
+    eb_font_style_t style = EB_FONT_STYLE_NORMAL;
+    for (const char *p = value; *p; ) {
+        while (isspace((unsigned char)*p)) p++;
+        size_t len = 0;
+        while (p[len] && !isspace((unsigned char)p[len])) len++;
+        size_t digits = strspn(p, "0123456789");
+        if (digits == len && len == 3) { if (atoi(p) >= 600) weight = EB_FONT_WEIGHT_BOLD; } /* 100 to 900 */
+        else if (isdigit((unsigned char)*p) || *p == '.') {
+            const char *slash = memchr(p, '/', len);
+            s->font_size = eb_css_parse_length(p);
+            s->line_height = slash ? eb_css_parse_length(slash + 1) : 0;
+            s->font_weight = weight;
+            s->font_style = style;
+            return;
+        }
+        else if ((len == 4 && strncasecmp(p, "bold", 4) == 0) || (len == 6 && strncasecmp(p, "bolder", 6) == 0)) weight = EB_FONT_WEIGHT_BOLD;
+        else if ((len == 6 && strncasecmp(p, "italic", 6) == 0) || (len == 7 && strncasecmp(p, "oblique", 7) == 0)) style = EB_FONT_STYLE_ITALIC;
+        p += len;
+    }
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -155,6 +179,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     if (strcmp(name,"color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->color=c; }
     else if (strcmp(name,"background-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->background_color=c; }
     else if (strcmp(name,"background")==0) s->background_color=background_shorthand_color(value);
+    else if (strcmp(name,"font")==0) apply_font_shorthand(s,value);
     else if (strcmp(name,"font-size")==0) s->font_size=eb_css_parse_length(value);
     else if (strcmp(name,"font-weight")==0) s->font_weight=(strcasecmp(value,"bold")==0||atoi(value)>=700)?EB_FONT_WEIGHT_BOLD:EB_FONT_WEIGHT_NORMAL;
     else if (strcmp(name,"font-style")==0) s->font_style=(strcasecmp(value,"italic")==0)?EB_FONT_STYLE_ITALIC:EB_FONT_STYLE_NORMAL;
