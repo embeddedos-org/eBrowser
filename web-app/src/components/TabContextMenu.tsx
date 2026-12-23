@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { RefreshCw, X, Copy, Pin, PinOff, Volume2, VolumeX, ExternalLink, BookOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBrowserStore, type Tab } from '@/store/browserStore';
+import { readingListDB } from '@/utils/database';
+import { isInternalPage } from '@/utils/url';
 
 interface Props {
   tab: Tab;
@@ -15,6 +17,20 @@ export default function TabContextMenu({ tab, x, y, onClose }: Props) {
   const { t } = useTranslation();
   const store = useBrowserStore();
 
+  const addToReadingList = async () => {
+    if (isInternalPage(tab.url)) {
+      store.addToast({ type: 'warning', message: 'This page cannot be added to the reading list' });
+      return;
+    }
+    const saved = await readingListDB.getAll();
+    if (saved.some(item => item.url === tab.url)) {
+      store.addToast({ type: 'info', message: 'Already in the reading list' });
+      return;
+    }
+    await readingListDB.add({ url: tab.url, title: tab.title, favicon: tab.favicon });
+    store.addToast({ type: 'success', message: 'Added to the reading list' });
+  };
+
   const items = [
     { icon: <RefreshCw size={13} />, label: t('browser.reload'), action: () => store.reload(tab.id) },
     { icon: <Copy size={13} />, label: t('browser.duplicateTab'), action: () => store.duplicateTab(tab.id) },
@@ -22,7 +38,7 @@ export default function TabContextMenu({ tab, x, y, onClose }: Props) {
     { separator: true },
     { icon: tab.isPinned ? <PinOff size={13} /> : <Pin size={13} />, label: tab.isPinned ? t('browser.unpin') : t('browser.pin'), action: () => store.updateTab(tab.id, { isPinned: !tab.isPinned }) },
     { icon: tab.isMuted ? <Volume2 size={13} /> : <VolumeX size={13} />, label: tab.isMuted ? t('browser.unmute') : t('browser.mute'), action: () => store.updateTab(tab.id, { isMuted: !tab.isMuted }) },
-    { icon: <BookOpen size={13} />, label: 'Add to Reading List', action: () => { /* reading list */ } },
+    { icon: <BookOpen size={13} />, label: 'Add to Reading List', action: addToReadingList },
     { separator: true },
     { icon: <X size={13} />, label: t('browser.closeTab'), action: () => store.closeTab(tab.id), danger: true },
     { icon: <X size={13} />, label: t('browser.closeOtherTabs'), action: () => store.closeOtherTabs(tab.id), danger: true },
