@@ -8,6 +8,14 @@ static int s_pass = 0, s_fail = 0;
 #define RUN(name) do { printf("  %s... ", #name); name(); printf("PASS\n"); s_pass++; } while(0)
 #define ASSERT(cond) do { if(!(cond)) { printf("FAIL: %s:%d: %s\n", __FILE__, __LINE__, #cond); s_fail++; return; } } while(0)
 
+TEST(test_manifest_requires_name) {
+    static eb_extension_t ext;
+    ASSERT(eb_ext_parse_manifest(&ext, "not json", 8) == false);
+    ASSERT(eb_ext_parse_manifest(&ext, "{\"manifest_version\": 3}", 23) == false);
+    ASSERT(ext.installed == false);
+    ASSERT(eb_ext_parse_manifest(&ext, "{\"name\": \"X\"}", 13) == true);
+}
+
 TEST(test_mgr_init) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp/extensions");
@@ -208,6 +216,7 @@ TEST(test_find_extension) {
 int main(void) {
     printf("=== Extension Tests ===\n");
     RUN(test_mgr_init); RUN(test_parse_permission);
+    RUN(test_manifest_requires_name);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
