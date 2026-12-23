@@ -3,6 +3,7 @@
 #include "eBrowser/security.h"
 #include <stdio.h>
 #include <string.h>
+#include "eBrowser/secure_storage.h"
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
@@ -167,6 +168,18 @@ TEST(test_csp_init) {
     ASSERT(eb_csp_allows_eval(&p) == false);
 }
 
+TEST(test_store_get_string_too_small) {
+    static eb_secure_store_t s;
+    ASSERT(eb_store_init(&s, NULL) == EB_STORE_OK);
+    ASSERT(eb_store_open(&s, "pw") == EB_STORE_OK);
+    char small[5], exact[6];
+    ASSERT(eb_store_put_string(&s, "k", "hello") == EB_STORE_OK);
+    ASSERT(eb_store_get_string(&s, "k", small, sizeof(small)) == EB_STORE_ERR_INVALID);
+    ASSERT(small[0] == '\0');
+    ASSERT(eb_store_get_string(&s, "k", exact, sizeof(exact)) == EB_STORE_OK);
+    ASSERT(strcmp(exact, "hello") == 0);
+}
+
 int main(void) {
     printf("=== Security Tests ===\n");
     RUN(test_xss_detect_script); RUN(test_xss_detect_event_handler);
@@ -176,6 +189,7 @@ int main(void) {
     RUN(test_safe_attribute); RUN(test_unsafe_attribute); RUN(test_unsafe_attribute_value);
     RUN(test_safe_url); RUN(test_unsafe_url); RUN(test_html_escape);
     RUN(test_url_safe); RUN(test_url_javascript_blocked); RUN(test_url_data_blocked); RUN(test_url_null);
+    RUN(test_store_get_string_too_small);
     RUN(test_mixed_content_detected); RUN(test_mixed_content_ok); RUN(test_secure_origin);
     RUN(test_cors_wildcard); RUN(test_cors_specific);
     RUN(test_hsts); RUN(test_nosniff); RUN(test_x_frame_deny); RUN(test_xss_protection_header);
