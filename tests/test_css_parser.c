@@ -143,6 +143,19 @@ TEST(test_default_underline_tag) {
     ASSERT(eb_css_default_style("u").text_decoration == EB_TEXT_DECORATION_UNDERLINE);
 }
 
+TEST(test_list_items_inherit_the_marker) {
+    const char *css = ".menu { list-style: none; } .sq { list-style: square; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t ol = eb_css_default_style("ol"), ul = eb_css_default_style("ul");
+    eb_computed_style_t menu = eb_css_resolve_style(&ss, "ul", NULL, "menu");
+    ASSERT(eb_css_resolve_style_inherited(&ss, "li", NULL, NULL, &ol).list_style == EB_LIST_STYLE_DECIMAL);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "li", NULL, NULL, &ul).list_style == EB_LIST_STYLE_DISC);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "li", NULL, NULL, &menu).list_style == EB_LIST_STYLE_NONE);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "li", NULL, "sq", &menu).list_style == EB_LIST_STYLE_SQUARE);
+}
+
 TEST(test_default_link_style) {
     eb_computed_style_t s = eb_css_default_style("a");
     ASSERT(s.color.b > 200);
@@ -476,6 +489,7 @@ int main(void) {
     RUN(test_default_italic_tags);
     RUN(test_default_underline_tag);
     RUN(test_default_link_style);
+    RUN(test_list_items_inherit_the_marker);
     RUN(test_default_body_margins);
     RUN(test_default_paragraph_margins);
     RUN(test_default_null_tag);
