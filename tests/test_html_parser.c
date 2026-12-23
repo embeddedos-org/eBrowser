@@ -30,6 +30,21 @@ TEST(test_tokenizer_text_only) {
     ASSERT(t.type == EB_TOK_EOF);
 }
 
+TEST(test_slash_does_not_close_html_elements) {
+    const char *html = "<div class=\"box\"/>text<br/>more</div><svg><path d=\"M0 0\"/><g/></svg><p>x</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 3);
+    eb_dom_node_t *d = doc->children[0];
+    ASSERT(d->child_count == 3);
+    ASSERT(strcmp(d->children[0]->text, "text") == 0);
+    ASSERT(strcmp(d->children[1]->tag, "br") == 0);
+    ASSERT(strcmp(d->children[2]->text, "more") == 0);
+    ASSERT(doc->children[1]->child_count == 2);
+    ASSERT(strcmp(doc->children[2]->tag, "p") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_start_tag) {
     const char *html = "<div>";
     eb_tokenizer_t tok;
@@ -470,6 +485,7 @@ int main(void) {
     RUN(test_tokenizer_comment);
     RUN(test_tokenizer_attributes_double_quotes);
     RUN(test_tokenizer_attributes_single_quotes);
+    RUN(test_slash_does_not_close_html_elements);
     RUN(test_tokenizer_unquoted_attr_with_slash);
     RUN(test_tokenizer_unquoted_attr_then_self_closing);
     RUN(test_tokenizer_case_insensitive_tags);
