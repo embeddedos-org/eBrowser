@@ -458,6 +458,139 @@ TEST(test_parse_lt_in_text_keeps_text) {
     eb_dom_destroy(doc);
 }
 
+/* What the tokenizer makes of one input, one token per line, for exact
+ * comparison: T=text, S=start tag, E=end tag, C=comment. */
+static void token_trace(const char *html, char *out, size_t max) {
+    eb_tokenizer_t tok;
+    eb_tokenizer_init(&tok, html, strlen(html));
+    size_t n = 0;
+    out[0] = '\0';
+    for (;;) {
+        eb_html_token_t t = eb_tokenizer_next(&tok);
+        if (t.type == EB_TOK_EOF) break;
+        const char *kind = t.type == EB_TOK_TEXT ? "T" :
+                           t.type == EB_TOK_START_TAG ? "S" :
+                           t.type == EB_TOK_END_TAG ? "E" :
+                           t.type == EB_TOK_COMMENT ? "C" : "?";
+        const char *data = (t.type == EB_TOK_TEXT || t.type == EB_TOK_COMMENT) ? t.text : t.tag;
+        int w = snprintf(out + n, max - n, "%s(%s)", kind, data);
+        if (w < 0 || (size_t)w >= max - n) break;
+        n += (size_t)w;
+    }
+}
+
+TEST(test_tokenizer_end_tag_open_without_name) {
+    /* HTML "end tag open state": "</" at the end of the input is text, "</>"
+     * emits nothing, and "</" before anything but a letter is a bogus comment.
+     * None of them is an end tag with an empty name. */
+    static const struct { const char *html; const char *want; } cases[] = {
+        { "a </",        "T(a </)" },
+        { "</",          "T(</)" },
+        { "a </>",       "T(a )" },
+        { "a </> b",     "T(a )T( b)" },
+        { "</></>x",     "T(x)" },
+        { "</>",         "" },
+        { "a </ b",      "T(a )C( b)" },
+        { "a </ b> c",   "T(a )C( b)T( c)" },
+        { "a </3> c",    "T(a )C(3)T( c)" },
+        { "a</b>c",      "T(a)E(b)T(c)" },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char got[256];
+        token_trace(cases[i].html, got, sizeof(got));
+        if (strcmp(got, cases[i].want) != 0)
+            printf("\n    input \"%s\": got %s, want %s\n", cases[i].html, got, cases[i].want);
+        ASSERT(strcmp(got, cases[i].want) == 0);
+    }
+}
+
+TEST(test_tokenizer_bogus_comment) {
+    /* "<!" that opens neither a DOCTYPE nor "<!--", and every "<?", is a
+     * bogus comment running to the next '>' or the end of the input. It is
+     * not a start tag with an empty name. */
+    static const struct { const char *html; const char *want; } cases[] = {
+        { "a <!x",                  "T(a )C(x)" },
+        { "a <!x> b",               "T(a )C(x)T( b)" },
+        { "a <?x",                  "T(a )C(?x)" },
+        { "a <?x?> b",              "T(a )C(?x?)T( b)" },
+        { "<?xml version=\"1.0\"?><p>", "C(?xml version=\"1.0\"?)S(p)" },
+        { "<![CDATA[x]]>y",         "C([CDATA[x]])T(y)" },
+        { "<!>x",                   "C()T(x)" },
+        { "<!",                     "C()" },
+        { "<?",                     "C(?)" },
+        { "<!-- c -->x",            "C( c )T(x)" },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char got[256];
+        token_trace(cases[i].html, got, sizeof(got));
+        if (strcmp(got, cases[i].want) != 0)
+            printf("\n    input \"%s\": got %s, want %s\n", cases[i].html, got, cases[i].want);
+        ASSERT(strcmp(got, cases[i].want) == 0);
+    }
+}
+
+TEST(test_tokenizer_bogus_comment_longer_than_token) {
+    /* A bogus comment longer than the token's text buffer is consumed whole:
+     * the part that does not fit is dropped, not re-read as markup. */
+    static char html[EB_DOM_MAX_TEXT_LEN * 2 + 16];
+    size_t n = 0;
+    html[n++] = '<'; html[n++] = '?';
+    while (n < EB_DOM_MAX_TEXT_LEN * 2) html[n++] = 'x';
+    memcpy(html + n, "<b>>tail", 8);
+    n += 8;
+    eb_tokenizer_t tok;
+    eb_tokenizer_init(&tok, html, n);
+    eb_html_token_t t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_COMMENT);
+    ASSERT(strlen(t.text) == EB_DOM_MAX_TEXT_LEN - 1);
+    t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_TEXT);
+    ASSERT(strcmp(t.text, ">tail") == 0);
+    t = eb_tokenizer_next(&tok);
+    ASSERT(t.type == EB_TOK_EOF);
+}
+
+TEST(test_parse_markup_without_tag_name_keeps_structure) {
+    /* An XML declaration or a stray "<!x>" used to become an element with an
+     * empty tag name that swallowed the rest of the document as children. */
+    const char *html = "<?xml version=\"1.0\"?><p>one <!x> two </> three</p><p>next</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(eb_dom_find_by_tag(doc, "") == NULL);
+    int paragraphs = 0, comments = 0;
+    for (int i = 0; i < doc->child_count; i++) {
+        if (doc->children[i]->type == EB_NODE_ELEMENT &&
+            strcmp(doc->children[i]->tag, "p") == 0) paragraphs++;
+        if (doc->children[i]->type == EB_NODE_COMMENT) comments++;
+    }
+    ASSERT(paragraphs == 2);
+    ASSERT(comments == 1);
+    eb_dom_node_t *p = eb_dom_find_by_tag(doc, "p");
+    ASSERT(p != NULL);
+    ASSERT(p->child_count == 4);
+    ASSERT(p->children[0]->type == EB_NODE_TEXT);
+    ASSERT(strcmp(p->children[0]->text, "one ") == 0);
+    ASSERT(p->children[1]->type == EB_NODE_COMMENT);
+    ASSERT(strcmp(p->children[1]->text, "x") == 0);
+    ASSERT(p->children[2]->type == EB_NODE_TEXT);
+    ASSERT(strcmp(p->children[2]->text, " two ") == 0);
+    ASSERT(p->children[3]->type == EB_NODE_TEXT);
+    ASSERT(strcmp(p->children[3]->text, " three") == 0);
+    eb_dom_destroy(doc);
+}
+
+TEST(test_parse_trailing_end_tag_open_is_text) {
+    const char *html = "<p>total </";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *p = eb_dom_find_by_tag(doc, "p");
+    ASSERT(p != NULL);
+    ASSERT(p->child_count == 1);
+    ASSERT(p->children[0]->type == EB_NODE_TEXT);
+    ASSERT(strcmp(p->children[0]->text, "total </") == 0);
+    eb_dom_destroy(doc);
+}
+
 int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
@@ -493,6 +626,11 @@ int main(void) {
     RUN(test_tokenizer_lt_not_followed_by_tag_name_is_text);
     RUN(test_tokenizer_lt_text_then_tag);
     RUN(test_parse_lt_in_text_keeps_text);
+    RUN(test_tokenizer_end_tag_open_without_name);
+    RUN(test_tokenizer_bogus_comment);
+    RUN(test_tokenizer_bogus_comment_longer_than_token);
+    RUN(test_parse_markup_without_tag_name_keeps_structure);
+    RUN(test_parse_trailing_end_tag_open_is_text);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
