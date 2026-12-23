@@ -103,6 +103,11 @@ export default function WebView({ tab }: Props) {
     return <div className="w-full h-full bg-white dark:bg-gray-900" />;
   }
 
+  // An ebrowser:// or chrome:// address that has no page
+  if (isInternalPage(tab.url)) {
+    return <ErrorPage error="not_found" url={tab.url} onRetry={() => store.reload(tab.id)} />;
+  }
+
   // Reading mode overlay
   if (tab.readingMode) {
     return (
@@ -187,6 +192,11 @@ function ErrorPage({ error, url, onRetry }: ErrorPageProps) {
       icon: <WifiOff size={48} className="text-gray-400" />,
       title: t('errors.connectionFailed'),
       description: 'Unable to connect to the server. The site may be down or you may have a network issue.',
+    },
+    not_found: {
+      icon: <Globe size={48} className="text-gray-400" />,
+      title: t('errors.pageNotFound'),
+      description: 'eBrowser has no page with this address.',
     },
     dns_error: {
       icon: <Globe size={48} className="text-gray-400" />,
