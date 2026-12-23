@@ -22,6 +22,23 @@ export default function BrowserMenu({ onClose }: Props) {
     onClose();
   };
 
+  const sharePage = async () => {
+    if (!activeTab) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ url: activeTab.url, title: activeTab.title });
+      } else {
+        await navigator.clipboard.writeText(activeTab.url);
+        store.addToast({ type: 'success', message: 'Address copied to clipboard' });
+      }
+    } catch (err) {
+      // AbortError: the user closed the share dialog
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        store.addToast({ type: 'error', message: 'This page could not be shared' });
+      }
+    }
+  };
+
   const menuItems = [
     {
       group: 'Navigation',
@@ -59,7 +76,7 @@ export default function BrowserMenu({ onClose }: Props) {
         { icon: <Zap size={14} />, label: t('browser.extensions'), action: () => navigate('ebrowser://extensions') },
         { icon: <Code2 size={14} />, label: t('browser.devtools'), shortcut: 'F12', action: () => { store.toggleDevTools(); onClose(); } },
         { icon: <Printer size={14} />, label: t('browser.print'), shortcut: 'Ctrl+P', action: () => { window.print(); onClose(); } },
-        { icon: <Share2 size={14} />, label: t('browser.share'), action: () => { navigator.share?.({ url: activeTab?.url, title: activeTab?.title }); onClose(); } },
+        { icon: <Share2 size={14} />, label: t('browser.share'), action: () => { sharePage(); onClose(); } },
         { icon: <Settings size={14} />, label: t('browser.settings'), shortcut: 'Ctrl+,', action: () => navigate('ebrowser://settings') },
       ],
     },
