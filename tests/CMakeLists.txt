@@ -76,6 +76,10 @@ add_executable(test_anti_fingerprint test_anti_fingerprint.c)
 target_link_libraries(test_anti_fingerprint PRIVATE eb_anti_fingerprint m)
 add_test(NAME test_anti_fingerprint COMMAND test_anti_fingerprint)
 
+add_executable(test_dns_cache_replace test_dns_cache_replace.c)
+target_link_libraries(test_dns_cache_replace PRIVATE eb_dns_security)
+add_test(NAME test_dns_cache_replace COMMAND test_dns_cache_replace)
+
 add_executable(test_extension test_extension.c)
 target_link_libraries(test_extension PRIVATE eb_extensions)
 add_test(NAME test_extension COMMAND test_extension)
