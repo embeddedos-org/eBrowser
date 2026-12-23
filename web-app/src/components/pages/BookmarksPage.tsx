@@ -157,7 +157,7 @@ export default function BookmarksPage() {
                 </div>
               )}
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                <button onClick={() => window.open(bm.url, '_blank')} className="icon-btn w-6 h-6" title="Open in new tab">
+                <button onClick={() => store.openTab(bm.url)} className="icon-btn w-6 h-6" title="Open in new tab">
                   <ExternalLink size={12} />
                 </button>
                 <button onClick={() => handleEdit(bm)} className="icon-btn w-6 h-6" title={t('bookmarks.editBookmark')}>

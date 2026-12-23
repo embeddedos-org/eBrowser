@@ -131,7 +131,7 @@ export default function HistoryPage() {
                         {format(new Date(entry.visitedAt), 'HH:mm')}
                       </span>
                       <button
-                        onClick={() => window.open(entry.url, '_blank')}
+                        onClick={() => store.openTab(entry.url)}
                         className="icon-btn w-6 h-6"
                         title="Open in new tab"
                       >
