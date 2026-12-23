@@ -43,8 +43,20 @@ static const char *parse_string(const char *p, char *out, size_t max) {
         out[i++] = *p++;
     }
     out[i] = '\0';
+    /* Skip what did not fit, so that the caller continues behind the string. */
+    while (*p && *p != '"') { if (*p == '\\' && *(p+1)) p++; p++; }
     if (*p == '"') p++;
     return p;
+}
+
+/* Copies the next string of a JSON array and returns the position behind it,
+ * or NULL at the end of the array. Values that are not strings are skipped. */
+static const char *next_array_string(const char *p, char *out, size_t max) {
+    while (*p && *p != ']') {
+        if (*p == '"') return parse_string(p, out, max);
+        p++;
+    }
+    return NULL;
 }
 
 static const char *find_key(const char *json, const char *key) {
@@ -127,6 +139,14 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
                 if (*p == ',') p++;
             }
         }
+    }
+
+    /* permissions the extension may ask for later */
+    if ((p = find_key(json, "optional_permissions")) && *p == '[') {
+        p++;
+        char opt[128];
+        while ((p = next_array_string(p, opt, sizeof(opt))))
+            ext->optional_permissions |= eb_ext_parse_permission(opt);
     }
 
     /* background.service_worker or background.scripts */
