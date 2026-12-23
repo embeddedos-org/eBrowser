@@ -55,6 +55,18 @@ TEST(test_color_transparent) {
     ASSERT(c.a == 0);
 }
 
+TEST(test_font_weight_bolder_and_600) {
+    static const struct { const char *css; eb_font_weight_t weight; } cases[] = {
+        {"font-weight: bolder", EB_FONT_WEIGHT_BOLD}, {"font-weight: 600", EB_FONT_WEIGHT_BOLD}, {"font-weight: 900", EB_FONT_WEIGHT_BOLD},
+        {"font-weight: 500", EB_FONT_WEIGHT_NORMAL}, {"font-weight: lighter", EB_FONT_WEIGHT_NORMAL}, {"font-weight: normal", EB_FONT_WEIGHT_NORMAL},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style("b");
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.font_weight == cases[i].weight);
+    }
+}
+
 TEST(test_color_rgb_function) {
     eb_color_t c = eb_css_parse_color("rgb(100,200,50)");
     ASSERT(c.r == 100 && c.g == 200 && c.b == 50);
@@ -462,6 +474,7 @@ int main(void) {
     RUN(test_named_colors);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
+    RUN(test_font_weight_bolder_and_600);
     RUN(test_color_null);
     RUN(test_color_whitespace);
     RUN(test_parse_length_px);

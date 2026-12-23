@@ -156,7 +156,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"background-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->background_color=c; }
     else if (strcmp(name,"background")==0) s->background_color=background_shorthand_color(value);
     else if (strcmp(name,"font-size")==0) s->font_size=eb_css_parse_length(value);
-    else if (strcmp(name,"font-weight")==0) s->font_weight=(strcasecmp(value,"bold")==0||atoi(value)>=700)?EB_FONT_WEIGHT_BOLD:EB_FONT_WEIGHT_NORMAL;
+    else if (strcmp(name,"font-weight")==0) s->font_weight=(strcasecmp(value,"bold")==0||strcasecmp(value,"bolder")==0||atoi(value)>=600)?EB_FONT_WEIGHT_BOLD:EB_FONT_WEIGHT_NORMAL;
     else if (strcmp(name,"font-style")==0) s->font_style=(strcasecmp(value,"italic")==0)?EB_FONT_STYLE_ITALIC:EB_FONT_STYLE_NORMAL;
     else if (strcmp(name,"text-align")==0) {
         if (strcasecmp(value,"center")==0) s->text_align=EB_TEXT_ALIGN_CENTER;
