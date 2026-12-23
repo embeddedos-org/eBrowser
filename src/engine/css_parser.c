@@ -196,7 +196,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"float")==0) { if (strcasecmp(value,"left")==0) s->css_float=EB_FLOAT_LEFT; else if (strcasecmp(value,"right")==0) s->css_float=EB_FLOAT_RIGHT; else s->css_float=EB_FLOAT_NONE; }
     else if (strcmp(name,"overflow")==0) { if (strcasecmp(value,"hidden")==0) s->overflow=EB_OVERFLOW_HIDDEN; else if (strcasecmp(value,"scroll")==0) s->overflow=EB_OVERFLOW_SCROLL; else if (strcasecmp(value,"auto")==0) s->overflow=EB_OVERFLOW_AUTO; else s->overflow=EB_OVERFLOW_VISIBLE; }
     else if (strcmp(name,"z-index")==0) s->z_index=atoi(value);
-    else if (strcmp(name,"opacity")==0) { float f=(float)atof(value); s->opacity=(int)(f<0?0:f>1.0f?255:f*255); }
+    else if (strcmp(name,"opacity")==0) { float f=(float)atof(value); if (strchr(value,'%')) f/=100.0f; s->opacity=(int)(f<0?0:f>1.0f?255:f*255); }
     else if (strcmp(name,"margin")==0) { int v=eb_css_parse_length(value); s->margin=(eb_edges_t){v,v,v,v}; }
     else if (strcmp(name,"margin-top")==0) s->margin.top=eb_css_parse_length(value);
     else if (strcmp(name,"margin-right")==0) s->margin.right=eb_css_parse_length(value);

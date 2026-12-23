@@ -218,6 +218,17 @@ TEST(test_parse_css_comments) {
     ASSERT(ss.rule_count == 2);
 }
 
+TEST(test_opacity_percent) {
+    static const struct { const char *css; int opacity; } cases[] = {
+        {"opacity: 50%", 127}, {"opacity: 0.5", 127}, {"opacity: 0%", 0}, {"opacity: 200%", 255}, {"opacity: 1", 255},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style("p");
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.opacity == cases[i].opacity);
+    }
+}
+
 TEST(test_parse_id_selector) {
     const char *css = "#container { width: 960px; margin: 0; }";
     eb_stylesheet_t ss;
@@ -485,6 +496,7 @@ int main(void) {
     RUN(test_parse_multiple_properties);
     RUN(test_parse_css_comments);
     RUN(test_parse_id_selector);
+    RUN(test_opacity_percent);
     RUN(test_parse_class_selector);
     RUN(test_parse_null_input);
     RUN(test_resolve_tag_selector);
