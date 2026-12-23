@@ -43,8 +43,20 @@ static const char *parse_string(const char *p, char *out, size_t max) {
         out[i++] = *p++;
     }
     out[i] = '\0';
+    /* Skip what did not fit, so that the caller continues behind the string. */
+    while (*p && *p != '"') { if (*p == '\\' && *(p+1)) p++; p++; }
     if (*p == '"') p++;
     return p;
+}
+
+/* Copies the next string of a JSON array and returns the position behind it,
+ * or NULL at the end of the array. Values that are not strings are skipped. */
+static const char *next_array_string(const char *p, char *out, size_t max) {
+    while (*p && *p != ']') {
+        if (*p == '"') return parse_string(p, out, max);
+        p++;
+    }
+    return NULL;
 }
 
 static const char *find_key(const char *json, const char *key) {
@@ -56,6 +68,52 @@ static const char *find_key(const char *json, const char *key) {
     p = skip_ws(p);
     if (*p == ':') p++;
     return skip_ws(p);
+}
+
+/* Returns the position behind the JSON object that starts at p. */
+static const char *object_end(const char *p) {
+    int depth = 0;
+    for (; *p; p++) {
+        if (*p == '"') {
+            for (p++; *p && *p != '"'; p++) if (*p == '\\' && *(p+1)) p++;
+            if (!*p) break;
+        } else if (*p == '{') depth++;
+        else if (*p == '}' && --depth == 0) return p + 1;
+    }
+    return p;
+}
+
+/* Reads an array of strings into a table with rows of row_len characters. */
+static int parse_string_array(const char *obj, const char *key, char *rows, size_t row_len, int max) {
+    const char *p = find_key(obj, key);
+    int n = 0;
+    if (!p || *p != '[') return 0;
+    p++;
+    char extra[8];
+    while (n < max && (p = next_array_string(p, rows + (size_t)n * row_len, row_len))) {
+        if (strlen(rows + (size_t)n * row_len) == row_len - 1) return -1;   /* may be cut */
+        n++;
+    }
+    return n == max && next_array_string(p, extra, sizeof(extra)) ? -1 : n;   /* too many */
+}
+
+static void parse_content_script(const char *obj, eb_content_script_t *cs) {
+    cs->match_count = parse_string_array(obj, "matches", cs->matches[0], sizeof(cs->matches[0]), EB_EXT_MAX_MATCHES);
+    cs->exclude_count = parse_string_array(obj, "exclude_matches", cs->exclude[0], sizeof(cs->exclude[0]), EB_EXT_MAX_MATCHES);
+    /* Without its complete lists the script could run where it must not, or
+     * run in parts, so it is not injected at all. */
+    bool complete = cs->match_count >= 0 && cs->exclude_count >= 0;
+    cs->js_count = parse_string_array(obj, "js", cs->js_files[0], sizeof(cs->js_files[0]), 8);
+    cs->css_count = parse_string_array(obj, "css", cs->css_files[0], sizeof(cs->css_files[0]), 8);
+    if (!complete || cs->js_count < 0 || cs->css_count < 0)
+        cs->match_count = cs->exclude_count = cs->js_count = cs->css_count = 0;
+    const char *p = find_key(obj, "all_frames");
+    cs->all_frames = p && strncmp(p, "true", 4) == 0;
+    char run_at[32] = {0};
+    if ((p = find_key(obj, "run_at"))) parse_string(p, run_at, sizeof(run_at));
+    if (strcmp(run_at, "document_start") == 0) cs->run_at = EB_CS_DOCUMENT_START;
+    else if (strcmp(run_at, "document_end") == 0) cs->run_at = EB_CS_DOCUMENT_END;
+    else cs->run_at = EB_CS_DOCUMENT_IDLE;
 }
 
 uint32_t eb_ext_parse_permission(const char *name) {
@@ -126,6 +184,23 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
                 p = skip_ws(p);
                 if (*p == ',') p++;
             }
+        }
+    }
+
+    /* content_scripts: an array of objects */
+    if ((p = find_key(json, "content_scripts")) && *p == '[') {
+        p = skip_ws(p + 1);
+        while (*p == '{' && ext->cs_count < EB_EXT_MAX_CS) {
+            const char *end = object_end(p);
+            size_t n = (size_t)(end - p);
+            char *obj = (char *)malloc(n + 1);
+            if (!obj) return false;
+            memcpy(obj, p, n);
+            obj[n] = '\0';
+            parse_content_script(obj, &ext->content_scripts[ext->cs_count++]);
+            free(obj);
+            p = skip_ws(end);
+            if (*p == ',') p = skip_ws(p + 1);
         }
     }
 
