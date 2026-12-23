@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { normalizeInput } from '@/utils/url';
 
 export type TabStatus = 'loading' | 'complete' | 'error' | 'idle';
 export type SecurityLevel = 'secure' | 'warning' | 'danger' | 'local' | 'extension';
@@ -217,6 +218,12 @@ const SEARCH_ENGINES: Record<SearchEngine, SearchEngineConfig> = {
   custom: { id: 'custom', name: 'Custom', url: '', icon: '⚙️' },
 };
 
+function newTabUrl(settings: Settings): string {
+  if (settings.newTabPage === 'blank') return 'about:blank';
+  if (settings.newTabPage === 'custom') return normalizeInput(settings.customNewTabUrl ?? '');
+  return 'about:newtab';
+}
+
 function createTab(url: string, isIncognito = false): Tab {
   return {
     id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -275,9 +282,9 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       recentlyClosed: [],
 
       // Actions
-      openTab: (url = 'about:newtab', isIncognito) => set(state => {
+      openTab: (url, isIncognito) => set(state => {
         const incognito = isIncognito ?? state.tabs.find(t => t.id === state.activeTabId)?.isIncognito ?? false;
-        const tab = createTab(url, incognito);
+        const tab = createTab(url ?? newTabUrl(state.settings), incognito);
         state.tabs.push(tab);
         state.activeTabId = tab.id;
       }),
