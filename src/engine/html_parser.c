@@ -220,6 +220,11 @@ eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
                 for (int i = 0; i < token.attr_count; i++)
                     eb_dom_set_attribute(el, token.attrs[i].name, token.attrs[i].value);
                 eb_dom_append_child(current, el);
+                if (strcmp(token.tag, "pre") == 0 || strcmp(token.tag, "listing") == 0 || strcmp(token.tag, "textarea") == 0) {
+                    /* A line break right after the tag is not part of the text. */
+                    if (starts_with(&tok, "\r\n")) tok.pos += 2;
+                    else if (peek(&tok) == '\n') tok.pos++;
+                }
                 if (is_raw_text_element(token.tag))
                     parse_raw_text_content(&tok, token.tag, el);
                 else if (stack_top < 255)

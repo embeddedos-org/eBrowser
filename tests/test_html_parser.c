@@ -74,6 +74,17 @@ TEST(test_tokenizer_doctype) {
     ASSERT(t.type == EB_TOK_DOCTYPE);
 }
 
+TEST(test_line_break_after_pre_is_dropped) {
+    const char *html = "<pre>\n\nint x;\n</pre><textarea>\r\nabc</textarea><p>\nx</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 3);
+    ASSERT(strcmp(doc->children[0]->children[0]->text, "\nint x;\n") == 0);
+    ASSERT(strcmp(doc->children[1]->children[0]->text, "abc") == 0);
+    ASSERT(strcmp(doc->children[2]->children[0]->text, "\nx") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_comment) {
     const char *html = "<!-- This is a comment -->";
     eb_tokenizer_t tok;
@@ -470,6 +481,7 @@ int main(void) {
     RUN(test_tokenizer_comment);
     RUN(test_tokenizer_attributes_double_quotes);
     RUN(test_tokenizer_attributes_single_quotes);
+    RUN(test_line_break_after_pre_is_dropped);
     RUN(test_tokenizer_unquoted_attr_with_slash);
     RUN(test_tokenizer_unquoted_attr_then_self_closing);
     RUN(test_tokenizer_case_insensitive_tags);
