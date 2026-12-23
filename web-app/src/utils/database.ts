@@ -181,11 +181,13 @@ export const historyDB = {
   async getRecent(limit = 100) {
     return db.history.orderBy('visitedAt').reverse().limit(limit).toArray();
   },
-  async search(query: string) {
+  async search(query: string, limit = 20) {
     const q = query.toLowerCase();
     return db.history
+      .orderBy('visitedAt')
+      .reverse()
       .filter(h => h.url.toLowerCase().includes(q) || h.title.toLowerCase().includes(q))
-      .limit(20)
+      .limit(limit)
       .toArray();
   },
   async clear() {

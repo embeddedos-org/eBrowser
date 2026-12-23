@@ -16,7 +16,7 @@ export default function HistoryPage() {
   useEffect(() => {
     const loadHistory = async () => {
       setLoading(true);
-      const data = query ? await historyDB.search(query) : await historyDB.getRecent(200);
+      const data = query ? await historyDB.search(query, 200) : await historyDB.getRecent(200);
       setHistory(data);
       setLoading(false);
     };
