@@ -2,6 +2,7 @@
 #include "eBrowser/layout.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 void eb_layout_init(eb_layout_context_t *ctx, int vp_width, int vp_height) {
     if (!ctx) return;
@@ -53,12 +54,22 @@ eb_layout_box_t *eb_layout_build(eb_layout_context_t *ctx, eb_dom_node_t *dom, c
 
 static void compute_box(eb_layout_box_t *box, int container_x, int container_y, int container_width, int *cursor_y);
 
+static int column_span(const eb_layout_box_t *cell) {
+    const char *v = cell && cell->node ? eb_dom_get_attribute(cell->node, "colspan") : NULL;
+    int n = v ? atoi(v) : 1;
+    return n < 1 ? 1 : n > EB_DOM_MAX_CHILDREN ? EB_DOM_MAX_CHILDREN : n;
+}
+
 static void compute_table(eb_layout_box_t *box, int container_width) {
     eb_computed_style_t *s = &box->style;
     int ix = box->x + s->padding.left, iy = box->y + s->padding.top;
     int cw = container_width - s->padding.left - s->padding.right;
     int max_cols = 0;
-    for (int r = 0; r < box->child_count; r++) if (box->children[r] && box->children[r]->child_count > max_cols) max_cols = box->children[r]->child_count;
+    for (int r = 0; r < box->child_count; r++) {
+        int cols = 0;
+        for (int c = 0; box->children[r] && c < box->children[r]->child_count; c++) cols += column_span(box->children[r]->children[c]);
+        if (cols > max_cols) max_cols = cols;
+    }
     if (max_cols <= 0) max_cols = 1;
     int col_w = cw / max_cols;
     int cy = iy;
@@ -66,13 +77,15 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
         eb_layout_box_t *row = box->children[r];
         if (!row) continue;
         row->x = ix; row->y = cy; row->width = cw;
-        int rh = 0;
+        int rh = 0, col = 0;
         for (int c = 0; c < row->child_count; c++) {
             eb_layout_box_t *cell = row->children[c];
             if (!cell) continue;
-            cell->x = ix + c * col_w + cell->style.padding.left;
+            int span = column_span(cell);
+            cell->x = ix + col * col_w + cell->style.padding.left;
+            col += span;
             cell->y = cy + cell->style.padding.top;
-            cell->width = col_w - cell->style.padding.left - cell->style.padding.right;
+            cell->width = span * col_w - cell->style.padding.left - cell->style.padding.right;
             /* x/y/width above are the content box, so height is too; the
              * padding is added once, to the row, below. */
             cell->height = cell->style.font_size + 4;
