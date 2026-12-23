@@ -198,6 +198,14 @@ static void parse_raw_text_content(eb_tokenizer_t *tok, const char *tag, eb_dom_
     }
 }
 
+/* SVG and MathML are the only content where "/>" closes any element. */
+static bool in_foreign_content(eb_dom_node_t *const *stack, int top, const char *tag) {
+    if (strcmp(tag, "svg") == 0 || strcmp(tag, "math") == 0) return true;
+    for (int i = top; i > 0; i--)
+        if (strcmp(stack[i]->tag, "svg") == 0 || strcmp(stack[i]->tag, "math") == 0) return true;
+    return false;
+}
+
 eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
     if (!html || len == 0) return NULL;
     eb_dom_node_t *doc = eb_dom_create_document();
@@ -212,6 +220,9 @@ eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
         eb_html_token_t token = eb_tokenizer_next(&tok);
         if (token.type == EB_TOK_EOF) break;
         eb_dom_node_t *current = stack[stack_top];
+        if (token.type == EB_TOK_SELF_CLOSING_TAG && !eb_html_is_void_element(token.tag) &&
+            !in_foreign_content(stack, stack_top, token.tag))
+            token.type = EB_TOK_START_TAG;
         switch (token.type) {
             case EB_TOK_DOCTYPE: break;
             case EB_TOK_START_TAG: {
