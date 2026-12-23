@@ -87,6 +87,19 @@ TEST(test_parse_length_null) {
     ASSERT(eb_css_parse_length(NULL) == 0);
 }
 
+TEST(test_box_lengths_in_em) {
+    const char *css = "p { margin-top: 1em; width: 10em; font-size: 20px; } p { padding: .5em; margin-left: -1em; height: 5px; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "p", NULL, NULL);
+    ASSERT(s.margin.top == 20 && s.width == 200 && !s.width_auto);
+    ASSERT(s.padding.top == 10 && s.margin.left == -20 && s.height == 5);
+    s = eb_css_default_style("span");
+    eb_css_apply_inline_style(&s, "padding: 1.5em; gap: 2EM; width: auto; font-size: 10px");
+    ASSERT(s.font_size == 10 && s.padding.left == 15 && s.gap == 20 && s.width_auto);
+}
+
 TEST(test_parse_length_whitespace) {
     ASSERT(eb_css_parse_length("  24px") == 24);
 }
@@ -468,6 +481,7 @@ int main(void) {
     RUN(test_parse_length_plain);
     RUN(test_parse_length_null);
     RUN(test_parse_length_whitespace);
+    RUN(test_box_lengths_in_em);
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);
