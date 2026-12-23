@@ -26,10 +26,7 @@ static eb_layout_box_t *build_tree(eb_layout_context_t *ctx, eb_dom_node_t *node
     if (!box) return NULL;
     box->node = node;
     if (node->type == EB_NODE_ELEMENT || node->type == EB_NODE_DOCUMENT) {
-        const char *id = eb_dom_get_attribute(node, "id");
-        const char *cls = eb_dom_get_attribute(node, "class");
-        if (parent_style) box->style = eb_css_resolve_style_inherited(ss, node->tag, id, cls, parent_style);
-        else box->style = eb_css_resolve_style(ss, node->tag, id, cls);
+        box->style = eb_css_resolve_style_for_node(ss, node, parent_style);
         const char *inline_style = eb_dom_get_attribute(node, "style");
         if (inline_style) eb_css_apply_inline_style(&box->style, inline_style);
     } else {

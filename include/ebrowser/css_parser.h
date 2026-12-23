@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include "eBrowser/dom.h"
 
 #define EB_CSS_MAX_SELECTOR   128
 #define EB_CSS_MAX_PROPERTIES 32
@@ -176,6 +177,11 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss,
                                                     const char *tag, const char *id,
                                                     const char *class_name,
                                                     const eb_computed_style_t *parent_style);
+/* Like eb_css_resolve_style_inherited(), for a node in a document: the parts of a
+ * selector before the last one are checked against its ancestors and siblings. */
+eb_computed_style_t eb_css_resolve_style_for_node(const eb_stylesheet_t *ss,
+                                                   const eb_dom_node_t *node,
+                                                   const eb_computed_style_t *parent_style);
 void              eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css);
 
 #endif

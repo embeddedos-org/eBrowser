@@ -77,6 +77,34 @@ TEST(test_build_display_none_skipped) {
     eb_dom_destroy(dom);
 }
 
+TEST(test_selector_combinators) {
+    static const struct { const char *selector; const char *ids; } cases[] = {
+        {"nav a", "ab"}, {"nav > a", "a"}, {"nav>ul>li a", "b"}, {"h1 + p", "p"}, {"h1 ~ p", "pq"}, {"div.x p", ""}, {"body nav li a", "b"},
+        {"a", "abc"}, {"nav + h1 + p", "p"}, {"ul a", "b"}, {"li > a", ""}, {"p > a", "c"},
+    };
+    const char *html = "<body><nav><a id=a>1</a><ul><li><b><a id=b>2</a></b></li></ul></nav><h1>t</h1><p id=p>x</p><p id=q><a id=c>3</a></p></body>";
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    ASSERT(dom != NULL);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char css[128], got[8] = {0};
+        size_t n = 0;
+        eb_stylesheet_t ss;
+        static eb_layout_context_t ctx;
+        eb_css_init_stylesheet(&ss);
+        snprintf(css, sizeof(css), "%s { z-index: 7; }", cases[i].selector);
+        ASSERT(eb_css_parse(&ss, css, strlen(css)));
+        eb_layout_init(&ctx, 800, 480);
+        ASSERT(eb_layout_build(&ctx, dom, &ss) != NULL);
+        for (int b = 0; b < ctx.box_count; b++) {
+            const eb_dom_node_t *node = ctx.boxes[b].node;
+            const char *id = node && node->type == EB_NODE_ELEMENT ? eb_dom_get_attribute(node, "id") : NULL;
+            if (id && ctx.boxes[b].style.z_index == 7 && n < sizeof(got) - 1) got[n++] = id[0];
+        }
+        ASSERT(strcmp(got, cases[i].ids) == 0);
+    }
+    eb_dom_destroy(dom);
+}
+
 TEST(test_build_null_dom) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 800, 480);
@@ -322,6 +350,7 @@ int main(void) {
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
+    RUN(test_selector_combinators);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
