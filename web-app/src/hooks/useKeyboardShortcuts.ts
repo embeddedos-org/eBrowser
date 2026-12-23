@@ -4,6 +4,13 @@ import { useBrowserStore } from '@/store/browserStore';
 export function useKeyboardShortcuts() {
   const store = useBrowserStore();
 
+  // The user can also leave full screen with Escape, so follow the document
+  useEffect(() => {
+    const sync = () => useBrowserStore.setState({ isFullscreen: document.fullscreenElement === document.documentElement });
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
@@ -33,7 +40,13 @@ export function useKeyboardShortcuts() {
       else if (ctrl && e.key === '+' || ctrl && e.key === '=') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: Math.min(t.zoom + 10, 300) }); }
       else if (ctrl && e.key === '-') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: Math.max(t.zoom - 10, 25) }); }
       else if (ctrl && e.key === '0') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: 100 }); }
-      else if (e.key === 'F11') { prevent(); store.toggleFullscreen(); }
+      else if (e.key === 'F11') {
+        prevent();
+        const root = document.documentElement;
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (root.requestFullscreen) root.requestFullscreen().catch(() => { /* refused by the browser */ });
+        else store.toggleFullscreen();
+      }
       else if (e.key === 'Escape') {
         if (store.showCommandPalette) { prevent(); store.toggleCommandPalette(); }
         else if (store.showFindBar) { prevent(); store.toggleFindBar(); }
