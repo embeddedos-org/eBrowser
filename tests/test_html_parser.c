@@ -169,6 +169,16 @@ TEST(test_parse_null) {
     ASSERT(eb_html_parse("", 0) == NULL);
 }
 
+TEST(test_space_between_inline_elements_is_kept) {
+    const char *html = "<ul>\n  <li>x</li>\n  <li>y</li>\n</ul><p><b>Hello</b> <i>world</i>\n\t<a>again</a></p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    char buf[64];
+    ASSERT(doc != NULL);
+    ASSERT(strcmp(eb_dom_get_inner_text(eb_dom_find_by_tag(doc, "p"), buf, sizeof(buf)), "Hello world again") == 0);
+    ASSERT(eb_dom_find_by_tag(doc, "ul")->child_count == 2);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_minimal_html) {
     const char *html = "<html><body><p>Hello</p></body></html>";
     eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
@@ -465,6 +475,7 @@ int main(void) {
     RUN(test_tokenizer_start_tag);
     RUN(test_tokenizer_end_tag);
     RUN(test_tokenizer_self_closing);
+    RUN(test_space_between_inline_elements_is_kept);
     RUN(test_tokenizer_void_auto_close);
     RUN(test_tokenizer_doctype);
     RUN(test_tokenizer_comment);

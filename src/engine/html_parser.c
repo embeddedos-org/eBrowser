@@ -177,6 +177,20 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
     return token;
 }
 
+/* True when the last child of parent is an element that flows with the text. */
+static bool ends_with_inline_element(const eb_dom_node_t *parent) {
+    static const char *const inline_tags[] = {
+        "a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "i", "img", "ins", "kbd",
+        "label", "mark", "q", "s", "samp", "small", "span", "strike", "strong", "sub", "sup", "time", "tt", "u", "var", NULL
+    };
+    if (parent->child_count == 0) return false;
+    const eb_dom_node_t *last = parent->children[parent->child_count - 1];
+    if (last->type != EB_NODE_ELEMENT) return false;
+    for (int i = 0; inline_tags[i]; i++)
+        if (strcmp(last->tag, inline_tags[i]) == 0) return true;
+    return false;
+}
+
 static void parse_raw_text_content(eb_tokenizer_t *tok, const char *tag, eb_dom_node_t *parent) {
     char end_tag[EB_DOM_MAX_TAG_LEN + 4];
     snprintf(end_tag, sizeof(end_tag), "</%s>", tag);
@@ -245,8 +259,9 @@ eb_dom_node_t *eb_html_parse(const char *html, size_t len) {
                 for (size_t i = 0; token.text[i]; i++) {
                     if (!isspace((unsigned char)token.text[i])) { only_space = false; break; }
                 }
-                if (!only_space) {
-                    eb_dom_node_t *txt = eb_dom_create_text(token.text);
+                if (!only_space || ends_with_inline_element(current)) {
+                    /* Between "<b>a</b>" and "<i>b</i>" a space separates two words. */
+                    eb_dom_node_t *txt = eb_dom_create_text(only_space ? " " : token.text);
                     if (txt) eb_dom_append_child(current, txt);
                 }
                 break;
