@@ -81,7 +81,8 @@ int eb_priv_clean_url(eb_privacy_t *p, const char *url, char *clean, size_t max)
         if (clean && url) strncpy(clean, url, max-1);
         return 0;
     }
-    const char *q = strchr(url, '?');
+    const char *hash = url + strcspn(url, "#");
+    const char *q = memchr(url, '?', (size_t)(hash - url));
     if (!q) { strncpy(clean, url, max-1); return 0; }
     size_t base_len = (size_t)(q - url);
     if (base_len >= max) base_len = max - 1;
@@ -89,10 +90,10 @@ int eb_priv_clean_url(eb_privacy_t *p, const char *url, char *clean, size_t max)
     int removed = 0, first = 1;
     size_t pos = base_len;
     const char *s = q + 1;
-    while (*s && pos < max - 2) {
+    while (s < hash && pos < max - 2) {
         const char *eq = strchr(s, '=');
-        const char *amp = strchr(s, '&');
-        if (!amp) amp = s + strlen(s);
+        const char *amp = memchr(s, '&', (size_t)(hash - s));
+        if (!amp) amp = hash;
         size_t plen = eq ? (size_t)(eq - s) : (size_t)(amp - s);
         char pname[64] = {0};
         if (plen < sizeof(pname)) memcpy(pname, s, plen);
@@ -101,8 +102,10 @@ int eb_priv_clean_url(eb_privacy_t *p, const char *url, char *clean, size_t max)
             size_t seg = (size_t)(amp - s);
             if (pos + seg < max) { memcpy(clean + pos, s, seg); pos += seg; }
         } else { removed++; p->trackers_stripped++; }
-        s = *amp ? amp + 1 : amp;
+        s = amp < hash ? amp + 1 : amp;
     }
+    size_t flen = strlen(hash);
+    if (pos + flen < max) { memcpy(clean + pos, hash, flen); pos += flen; }
     clean[pos] = '\0';
     return removed;
 }

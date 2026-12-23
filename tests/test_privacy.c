@@ -358,6 +358,19 @@ TEST(test_tb_stats) {
     eb_tb_destroy(&tb);
 }
 
+TEST(test_clean_url_keeps_fragment) {
+    static eb_privacy_t p;
+    eb_priv_init(&p);
+    char out[128] = {0};
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/d?utm_source=x#ch-2", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.com/d#ch-2") == 0);
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/d?a=1&fbclid=x#s?t=1&u", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.com/d?a=1#s?t=1&u") == 0);
+    memset(out, 0, sizeof(out));
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/#/r?utm_source=x", out, sizeof(out)) == 0);
+    ASSERT(strcmp(out, "https://a.com/#/r?utm_source=x") == 0);
+}
+
 int main(void) {
     printf("=== Privacy & Tracker Blocker Tests ===\n");
     RUN(test_priv_init); RUN(test_tracking_params_default);
@@ -369,6 +382,7 @@ int main(void) {
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
     RUN(test_referrer_full_copies_complete_url);
+    RUN(test_clean_url_keeps_fragment);
     RUN(test_referrer_unknown_policy_fails_closed);
     RUN(test_referrer_rejects_zero_length_buffer);
     RUN(test_exceptions); RUN(test_header_injection);
