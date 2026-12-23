@@ -20,6 +20,45 @@ static void trim(char *s) {
     while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
 }
 
+static double hsl_channel(double n, double h, double s, double l) {
+    double k = n + h / 30.0;
+    while (k >= 12) k -= 12;
+    double a = s * (l < 1 - l ? l : 1 - l);
+    double m = k - 3 < 9 - k ? k - 3 : 9 - k;
+    if (m > 1) m = 1;
+    if (m < -1) m = -1;
+    return (l - a * m) * 255 + 0.5;
+}
+
+/* Parses the arguments of hsl() and hsla(), from after the '(' to the ')':
+ * hue in degrees, saturation and lightness in percent, optional alpha. */
+static bool parse_hsl_arguments(const char *p, eb_color_t *c) {
+    double v[4] = {0, 0, 0, 1};
+    int n = 0;
+    while (n < 4) {
+        char *end;
+        v[n] = strtod(p, &end);
+        if (end == p) return false;
+        p = end;
+        if (n == 0 && strncasecmp(p, "deg", 3) == 0) p += 3;
+        if (*p == '%') { v[n] /= 100; p++; }
+        else if (n == 1 || n == 2) return false;
+        n++;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == ')') break;
+        if (*p == ',' || *p == '/') p++;
+    }
+    if (n < 3 || *p != ')' || !(v[0] > -36000 && v[0] < 36000)) return false;
+    while (v[0] < 0) v[0] += 360;
+    while (v[0] >= 360) v[0] -= 360;
+    for (int i = 1; i < 4; i++) v[i] = !(v[i] > 0) ? 0 : v[i] > 1 ? 1 : v[i];
+    c->r = (uint8_t)hsl_channel(0, v[0], v[1], v[2]);
+    c->g = (uint8_t)hsl_channel(8, v[0], v[1], v[2]);
+    c->b = (uint8_t)hsl_channel(4, v[0], v[1], v[2]);
+    c->a = (uint8_t)(v[3] * 255 + 0.5);
+    return true;
+}
+
 /* Parses one CSS color value into *out. Returns false, and leaves *out
  * unchanged, when str is not a color this parser understands. */
 static bool parse_color_value(const char *str, eb_color_t *out) {
@@ -47,6 +86,11 @@ static bool parse_color_value(const char *str, eb_color_t *out) {
             return true;
         }
         return false;
+    }
+    if (strncasecmp(str, "hsl(", 4) == 0 || strncasecmp(str, "hsla(", 5) == 0) {
+        if (!parse_hsl_arguments(strchr(str, '(') + 1, &c)) return false;
+        *out = c;
+        return true;
     }
     struct { const char *name; uint8_t r, g, b; } named[] = {
         {"black",0,0,0},{"white",255,255,255},{"red",255,0,0},{"green",0,128,0},{"blue",0,0,255},{"yellow",255,255,0},
