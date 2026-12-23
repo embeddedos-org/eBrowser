@@ -172,6 +172,20 @@ TEST(test_referrer_fails_closed_when_full_url_is_too_long) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_normal_mode_restores_settings) {
+    static eb_privacy_t p;
+    eb_priv_init(&p);
+    eb_priv_set_mode(&p, EB_PRIV_TOR_MODE);
+    eb_priv_set_mode(&p, EB_PRIV_NORMAL);
+    ASSERT(p.cookie_policy == EB_COOKIE_BLOCK_THIRD_PARTY);
+    ASSERT(p.clear_on_exit == false);
+    ASSERT(p.fpi_enabled == false);
+    ASSERT(p.storage_partition == false);
+    ASSERT(eb_priv_should_allow_cookie(&p, "a.com", "a.com", false) == true);
+    eb_priv_set_mode(&p, EB_PRIV_INCOGNITO);
+    ASSERT(p.clear_on_exit == true);
+}
+
 TEST(test_referrer_full_copies_complete_url) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -365,6 +379,7 @@ int main(void) {
     RUN(test_clean_url_all_tracking);
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
+    RUN(test_normal_mode_restores_settings);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
