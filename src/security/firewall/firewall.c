@@ -86,6 +86,7 @@ bool eb_fw_cidr_match(const char *cidr, uint32_t ip) {
     if (!cidr) return false;
     unsigned a,b,c,d,pfx;
     if (sscanf(cidr, "%u.%u.%u.%u/%u", &a, &b, &c, &d, &pfx) != 5 || pfx > 32) return false;
+    if (a > 255 || b > 255 || c > 255 || d > 255) return false;
     uint32_t net = (a<<24)|(b<<16)|(c<<8)|d;
     uint32_t mask = pfx ? (~0u << (32-pfx)) : 0;
     return (ip & mask) == (net & mask);
