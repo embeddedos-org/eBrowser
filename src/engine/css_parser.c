@@ -293,21 +293,61 @@ static bool selector_matches(const char *selector, const char *tag, const char *
     return has_constraint;
 }
 
+static const eb_dom_node_t *previous_element(const eb_dom_node_t *node) {
+    if (!node->parent) return NULL;
+    const eb_dom_node_t *prev = NULL;
+    for (int i = 0; i < node->parent->child_count && node->parent->children[i] != node; i++)
+        if (node->parent->children[i]->type == EB_NODE_ELEMENT) prev = node->parent->children[i];
+    return prev;
+}
+
+/* Matches the first len characters of selector against node, from right to left:
+ * the last compound against the node itself, and what is before it against the
+ * elements that the combinator points at. */
+static bool selector_matches_node(const char *selector, size_t len, const eb_dom_node_t *node) {
+    if (!node || node->type != EB_NODE_ELEMENT) return false;
+    while (len > 0 && isspace((unsigned char)selector[len-1])) len--;
+    size_t start = len;
+    while (start > 0 && !isspace((unsigned char)selector[start-1]) && !strchr(">+~", selector[start-1])) start--;
+    if (start == len || len - start >= EB_CSS_MAX_SELECTOR) return false;
+    char compound[EB_CSS_MAX_SELECTOR] = {0};
+    memcpy(compound, selector + start, len - start);
+    if (!selector_matches(compound, node->tag, eb_dom_get_attribute(node, "id"), eb_dom_get_attribute(node, "class"))) return false;
+    while (start > 0 && isspace((unsigned char)selector[start-1])) start--;
+    if (start == 0) return true;
+    switch (selector[start-1]) {
+        case '>': return selector_matches_node(selector, start - 1, node->parent);
+        case '+': return selector_matches_node(selector, start - 1, previous_element(node));
+        case '~':
+            for (const eb_dom_node_t *n = previous_element(node); n; n = previous_element(n))
+                if (selector_matches_node(selector, start - 1, n)) return true;
+            return false;
+        default:
+            for (const eb_dom_node_t *n = node->parent; n; n = n->parent)
+                if (selector_matches_node(selector, start, n)) return true;
+            return false;
+    }
+}
+
 typedef struct { int specificity; int rule_index; } eb_rule_match_t;
 static int compare_matches(const void *a, const void *b) { const eb_rule_match_t *ma=(const eb_rule_match_t *)a; const eb_rule_match_t *mb=(const eb_rule_match_t *)b; if (ma->specificity!=mb->specificity) return ma->specificity-mb->specificity; return ma->rule_index-mb->rule_index; }
 
-eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+/* node is NULL when only the element's own tag, id and class are known. */
+static eb_computed_style_t resolve_style(const eb_stylesheet_t *ss, const eb_dom_node_t *node, const char *tag, const char *id, const char *class_name) {
     eb_computed_style_t s = eb_css_default_style(tag);
     if (!ss) return s;
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
-    for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
+    for (int i=0; i<ss->rule_count; i++) { if (node?selector_matches_node(ss->rules[i].selector,strlen(ss->rules[i].selector),node):selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
     qsort(matches,(size_t)match_count,sizeof(eb_rule_match_t),compare_matches);
     for (int m=0; m<match_count; m++) { const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index]; for (int j=0; j<rule->prop_count; j++) apply_property(&s,rule->properties[j].name,rule->properties[j].value); }
     return s;
 }
 
-eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, const eb_computed_style_t *parent_style) {
-    eb_computed_style_t s = eb_css_resolve_style(ss, tag, id, class_name);
+eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+    return resolve_style(ss, NULL, tag, id, class_name);
+}
+
+static eb_computed_style_t inherit_style(eb_computed_style_t s, const char *tag, const eb_computed_style_t *parent_style) {
     if (parent_style) {
         eb_computed_style_t def = eb_css_default_style(tag);
         if (s.color.r==def.color.r&&s.color.g==def.color.g&&s.color.b==def.color.b&&s.color.a==def.color.a) s.color=parent_style->color;
@@ -320,6 +360,15 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, co
         if (s.text_transform==EB_TEXT_TRANSFORM_NONE) s.text_transform=parent_style->text_transform;
     }
     return s;
+}
+
+eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, const eb_computed_style_t *parent_style) {
+    return inherit_style(eb_css_resolve_style(ss, tag, id, class_name), tag, parent_style);
+}
+
+eb_computed_style_t eb_css_resolve_style_for_node(const eb_stylesheet_t *ss, const eb_dom_node_t *node, const eb_computed_style_t *parent_style) {
+    if (!node) return eb_css_default_style(NULL);
+    return inherit_style(resolve_style(ss, node, node->tag, NULL, NULL), node->tag, parent_style);
 }
 
 void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css) {
