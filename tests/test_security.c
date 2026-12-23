@@ -167,6 +167,23 @@ TEST(test_csp_init) {
     ASSERT(eb_csp_allows_eval(&p) == false);
 }
 
+TEST(test_csp_unknown_directives) {
+    static eb_csp_policy_t p;
+    eb_csp_init(&p);
+    ASSERT(eb_csp_parse(&p, "frame-ancestors 'none'; report-uri /r; default-src *"));
+    ASSERT(p.rule_count == 1);
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_IMG_SRC, "https://a.com/x.png") == true);
+    eb_csp_init(&p);
+    ASSERT(eb_csp_parse(&p, "script-src-elem *; Script-Src 'none'; media-src 'none'"));
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_SCRIPT_SRC, "https://a.com/x.js") == false);
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_MEDIA_SRC, "https://a.com/x.mp4") == false);
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_IMG_SRC, "https://a.com/x.png") == true);
+    eb_csp_init(&p);
+    ASSERT(eb_csp_parse(&p, "script-src\t'none'\t;img-src https://a.com\thttps://b.com"));
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_SCRIPT_SRC, "https://a.com/x.js") == false);
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_IMG_SRC, "https://b.com/x.png") == true);
+}
+
 int main(void) {
     printf("=== Security Tests ===\n");
     RUN(test_xss_detect_script); RUN(test_xss_detect_event_handler);
@@ -179,6 +196,7 @@ int main(void) {
     RUN(test_mixed_content_detected); RUN(test_mixed_content_ok); RUN(test_secure_origin);
     RUN(test_cors_wildcard); RUN(test_cors_specific);
     RUN(test_hsts); RUN(test_nosniff); RUN(test_x_frame_deny); RUN(test_xss_protection_header);
+    RUN(test_csp_unknown_directives);
     RUN(test_cookie_parse); RUN(test_cookie_secure_check); RUN(test_cookie_not_secure);
     RUN(test_csp_init);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);

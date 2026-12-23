@@ -15,17 +15,18 @@ void eb_csp_init(eb_csp_policy_t *policy) {
     policy->block_eval = true;
 }
 
-static eb_csp_directive_t parse_directive_name(const char *name) {
-    if (!name) return EB_CSP_DEFAULT_SRC;
-    if (strncmp(name, "default-src", 11) == 0) return EB_CSP_DEFAULT_SRC;
-    if (strncmp(name, "script-src", 10) == 0) return EB_CSP_SCRIPT_SRC;
-    if (strncmp(name, "style-src", 9) == 0) return EB_CSP_STYLE_SRC;
-    if (strncmp(name, "img-src", 7) == 0) return EB_CSP_IMG_SRC;
-    if (strncmp(name, "font-src", 8) == 0) return EB_CSP_FONT_SRC;
-    if (strncmp(name, "connect-src", 11) == 0) return EB_CSP_CONNECT_SRC;
-    if (strncmp(name, "frame-src", 9) == 0) return EB_CSP_FRAME_SRC;
-    if (strncmp(name, "object-src", 10) == 0) return EB_CSP_OBJECT_SRC;
-    return EB_CSP_DEFAULT_SRC;
+static bool parse_directive_name(const char *name, eb_csp_directive_t *out) {
+    static const struct { const char *name; eb_csp_directive_t directive; } known[] = {
+        {"default-src", EB_CSP_DEFAULT_SRC}, {"script-src", EB_CSP_SCRIPT_SRC},
+        {"style-src", EB_CSP_STYLE_SRC},     {"img-src", EB_CSP_IMG_SRC},
+        {"font-src", EB_CSP_FONT_SRC},       {"connect-src", EB_CSP_CONNECT_SRC},
+        {"media-src", EB_CSP_MEDIA_SRC},     {"frame-src", EB_CSP_FRAME_SRC},
+        {"object-src", EB_CSP_OBJECT_SRC},   {"base-uri", EB_CSP_BASE_URI},
+        {"form-action", EB_CSP_FORM_ACTION},
+    };
+    for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++)
+        if (strcasecmp(name, known[i].name) == 0) { *out = known[i].directive; return true; }
+    return false;
 }
 
 bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
@@ -35,18 +36,22 @@ bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
         while (*p && isspace((unsigned char)*p)) p++;
         if (!*p) break;
         const char *dir_start = p;
-        while (*p && *p != ' ' && *p != ';') p++;
+        while (*p && !isspace((unsigned char)*p) && *p != ';') p++;
         size_t dir_len = (size_t)(p - dir_start);
         eb_csp_rule_t *rule = &policy->rules[policy->rule_count];
         char dir_name[64] = {0};
         if (dir_len >= sizeof(dir_name)) dir_len = sizeof(dir_name) - 1;
         memcpy(dir_name, dir_start, dir_len);
-        rule->directive = parse_directive_name(dir_name);
+        if (!parse_directive_name(dir_name, &rule->directive)) {
+            while (*p && *p != ';') p++;
+            if (*p == ';') p++;
+            continue;
+        }
         while (*p && *p != ';') {
             while (*p && isspace((unsigned char)*p)) p++;
             if (!*p || *p == ';') break;
             const char *src_start = p;
-            while (*p && *p != ' ' && *p != ';') p++;
+            while (*p && !isspace((unsigned char)*p) && *p != ';') p++;
             size_t src_len = (size_t)(p - src_start);
             if (rule->source_count < EB_CSP_MAX_SOURCES && src_len < EB_CSP_MAX_VALUE) {
                 memcpy(rule->sources[rule->source_count], src_start, src_len);
