@@ -160,7 +160,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"font-style")==0) s->font_style=(strcasecmp(value,"italic")==0)?EB_FONT_STYLE_ITALIC:EB_FONT_STYLE_NORMAL;
     else if (strcmp(name,"text-align")==0) {
         if (strcasecmp(value,"center")==0) s->text_align=EB_TEXT_ALIGN_CENTER;
-        else if (strcasecmp(value,"right")==0) s->text_align=EB_TEXT_ALIGN_RIGHT;
+        else if (strcasecmp(value,"right")==0||strcasecmp(value,"end")==0) s->text_align=EB_TEXT_ALIGN_RIGHT;
         else if (strcasecmp(value,"justify")==0) s->text_align=EB_TEXT_ALIGN_JUSTIFY;
         else s->text_align=EB_TEXT_ALIGN_LEFT;
     }
@@ -219,8 +219,8 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
         else if (strcasecmp(value,"decimal")==0) s->list_style=EB_LIST_STYLE_DECIMAL;
     }
     else if (strcmp(name,"flex-direction")==0) { if (strcasecmp(value,"column")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN; else if (strcasecmp(value,"row-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_ROW_REVERSE; else if (strcasecmp(value,"column-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN_REVERSE; else s->flex_direction=EB_FLEX_DIRECTION_ROW; }
-    else if (strcmp(name,"justify-content")==0) { if (strcasecmp(value,"center")==0) s->justify_content=EB_JUSTIFY_CENTER; else if (strcasecmp(value,"flex-end")==0) s->justify_content=EB_JUSTIFY_FLEX_END; else if (strcasecmp(value,"space-between")==0) s->justify_content=EB_JUSTIFY_SPACE_BETWEEN; else if (strcasecmp(value,"space-around")==0) s->justify_content=EB_JUSTIFY_SPACE_AROUND; else s->justify_content=EB_JUSTIFY_FLEX_START; }
-    else if (strcmp(name,"align-items")==0) { if (strcasecmp(value,"center")==0) s->align_items=EB_ALIGN_CENTER; else if (strcasecmp(value,"flex-start")==0) s->align_items=EB_ALIGN_FLEX_START; else if (strcasecmp(value,"flex-end")==0) s->align_items=EB_ALIGN_FLEX_END; else if (strcasecmp(value,"baseline")==0) s->align_items=EB_ALIGN_BASELINE; else s->align_items=EB_ALIGN_STRETCH; }
+    else if (strcmp(name,"justify-content")==0) { if (strcasecmp(value,"center")==0) s->justify_content=EB_JUSTIFY_CENTER; else if (strcasecmp(value,"flex-end")==0||strcasecmp(value,"end")==0||strcasecmp(value,"right")==0) s->justify_content=EB_JUSTIFY_FLEX_END; else if (strcasecmp(value,"space-between")==0) s->justify_content=EB_JUSTIFY_SPACE_BETWEEN; else if (strcasecmp(value,"space-around")==0) s->justify_content=EB_JUSTIFY_SPACE_AROUND; else s->justify_content=EB_JUSTIFY_FLEX_START; }
+    else if (strcmp(name,"align-items")==0) { if (strcasecmp(value,"center")==0) s->align_items=EB_ALIGN_CENTER; else if (strcasecmp(value,"flex-start")==0||strcasecmp(value,"start")==0) s->align_items=EB_ALIGN_FLEX_START; else if (strcasecmp(value,"flex-end")==0||strcasecmp(value,"end")==0) s->align_items=EB_ALIGN_FLEX_END; else if (strcasecmp(value,"baseline")==0) s->align_items=EB_ALIGN_BASELINE; else s->align_items=EB_ALIGN_STRETCH; }
     else if (strcmp(name,"flex-grow")==0) s->flex_grow=atoi(value);
     else if (strcmp(name,"gap")==0) s->gap=eb_css_parse_length(value);
 }
