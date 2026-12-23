@@ -69,7 +69,10 @@ export default function AddressBarDropdown({ query, onSelect }: Props) {
       // If looks like a URL, add direct navigation
       if (q.includes('.') && !q.includes(' ')) {
         const normalized = normalizeInput(q, getSearchUrl);
-        if (!results.find(r => r.url === normalized)) {
+        const known = results.findIndex(r => r.url === normalized);
+        if (known >= 0) {
+          results.unshift(...results.splice(known, 1));
+        } else {
           results.unshift({
             type: 'url',
             url: normalized,
