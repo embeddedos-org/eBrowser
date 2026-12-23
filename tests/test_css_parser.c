@@ -129,6 +129,17 @@ TEST(test_default_heading_bold) {
     }
 }
 
+TEST(test_long_class_and_id_names) {
+    const char *css = ".navigation__menu-item--is-active { color: red; } #a-very-long-identifier-for-one-element.x { color: lime; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, "a navigation__menu-item--is-active").color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, "navigation__menu-item--is-activ").color.r == 0);
+    ASSERT(eb_css_resolve_style(&ss, "p", "a-very-long-identifier-for-one-element", "x").color.g == 255);
+    ASSERT(eb_css_resolve_style(&ss, "p", "a-very-long-identifier-for-one-element", "y").color.g == 0);
+}
+
 TEST(test_default_bold_tags) {
     ASSERT(eb_css_default_style("b").font_weight == EB_FONT_WEIGHT_BOLD);
     ASSERT(eb_css_default_style("strong").font_weight == EB_FONT_WEIGHT_BOLD);
@@ -473,6 +484,7 @@ int main(void) {
     RUN(test_default_heading_sizes);
     RUN(test_default_heading_bold);
     RUN(test_default_bold_tags);
+    RUN(test_long_class_and_id_names);
     RUN(test_default_italic_tags);
     RUN(test_default_underline_tag);
     RUN(test_default_link_style);
