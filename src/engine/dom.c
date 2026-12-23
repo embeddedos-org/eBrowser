@@ -274,10 +274,19 @@ bool eb_dom_set_inner_text(eb_dom_node_t *node, const char *text) {
         node->children[i] = NULL;
     }
     node->child_count = 0;
-    if (text && text[0]) {
+    while (text && *text) {
+        /* Text that does not fit in one node goes on in the next. It is split
+         * before a UTF-8 lead byte, so that no character is cut. */
+        size_t n = strlen(text);
+        if (n > EB_DOM_MAX_TEXT_LEN - 1) {
+            n = EB_DOM_MAX_TEXT_LEN - 1;
+            while (n > 1 && ((unsigned char)text[n] & 0xC0) == 0x80) n--;
+        }
         eb_dom_node_t *txt = eb_dom_create_text(text);
         if (!txt) return false;
-        return eb_dom_append_child(node, txt);
+        txt->text[n] = '\0';
+        if (!eb_dom_append_child(node, txt)) { eb_dom_destroy(txt); return false; }
+        text += n;
     }
     return true;
 }
