@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Home, AlertTriangle, WifiOff, ShieldX, Globe } from 'lucide-react';
-import { useBrowserStore, type Tab } from '@/store/browserStore';
+import { useBrowserStore, type Settings, type Tab } from '@/store/browserStore';
 import { historyDB } from '@/utils/database';
 import { isInternalPage, getSecurityLevel, getDomain } from '@/utils/url';
 import NewTabPage from './pages/NewTabPage';
@@ -20,6 +20,12 @@ import GPSPage from './pages/GPSPage';
 interface Props {
   tab: Tab;
 }
+
+const READER_COLORS: Record<Settings['readerBackground'], { background: string; color: string }> = {
+  white: { background: '#ffffff', color: '#202124' },
+  sepia: { background: '#f4ecd8', color: '#433422' },
+  dark: { background: '#202124', color: '#e8eaed' },
+};
 
 export default function WebView({ tab }: Props) {
   const store = useBrowserStore();
@@ -105,12 +111,17 @@ export default function WebView({ tab }: Props) {
 
   // Reading mode overlay
   if (tab.readingMode) {
+    const { readerFontFamily, readerFontSize, readerLineHeight, readerBackground } = store.settings;
+    const { background, color } = READER_COLORS[readerBackground];
     return (
-      <div className="w-full h-full overflow-auto bg-white dark:bg-gray-900">
-        <div className="reader-mode-content">
+      <div className="w-full h-full overflow-auto" style={{ backgroundColor: background }}>
+        <div
+          className="reader-mode-content"
+          style={{ fontFamily: readerFontFamily, fontSize: readerFontSize, lineHeight: readerLineHeight, color }}
+        >
           <h1 className="text-2xl font-bold mb-4">{tab.title}</h1>
           <p className="text-gray-500 text-sm mb-6">{tab.url}</p>
-          <div className="prose dark:prose-invert max-w-none">
+          <div className={`prose max-w-none ${readerBackground === 'dark' ? 'prose-invert' : ''}`} style={{ font: 'inherit' }}>
             <p>Reader mode is active. The page content would be extracted and displayed here in a clean, distraction-free format.</p>
             <p>In a production environment, this would use the Mozilla Readability library to extract the main article content from the page.</p>
           </div>
