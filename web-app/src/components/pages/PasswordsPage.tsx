@@ -98,7 +98,7 @@ export default function PasswordsPage() {
       {filtered.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           <Key size={40} className="mx-auto mb-3 opacity-30" />
-          <p>No saved passwords</p>
+          <p>{query ? 'No results found' : 'No saved passwords'}</p>
         </div>
       ) : (
         <div className="space-y-2">
