@@ -199,6 +199,19 @@ TEST(test_parse_multiple_rules) {
     ASSERT(ss.rule_count == 4);
 }
 
+TEST(test_font_size_keywords) {
+    static const struct { const char *css; int px; } cases[] = {
+        {"font-size: xx-small", 9}, {"font-size: Small", 13}, {"font-size: medium", 16}, {"font-size: large", 18}, {"font-size: xx-large", 32},
+        {"font-size: larger", 24}, {"font-size: smaller", 16}, {"font-size: inherit", 20}, {"font-size: 11px", 11},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style("p");
+        s.font_size = 20;
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.font_size == cases[i].px);
+    }
+}
+
 TEST(test_parse_multiple_properties) {
     const char *css =
         "div { color: blue; background-color: #fff; font-size: 14px; "
@@ -483,6 +496,7 @@ int main(void) {
     RUN(test_parse_single_rule);
     RUN(test_parse_multiple_rules);
     RUN(test_parse_multiple_properties);
+    RUN(test_font_size_keywords);
     RUN(test_parse_css_comments);
     RUN(test_parse_id_selector);
     RUN(test_parse_class_selector);
