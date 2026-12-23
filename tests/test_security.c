@@ -167,11 +167,21 @@ TEST(test_csp_init) {
     ASSERT(eb_csp_allows_eval(&p) == false);
 }
 
+TEST(test_csp_upgrade_insecure) {
+    static eb_csp_policy_t p;
+    eb_csp_init(&p);
+    ASSERT(eb_csp_parse(&p, "upgrade-insecure-requests; script-src *"));
+    ASSERT(p.upgrade_insecure == true);
+    ASSERT(p.rule_count == 1);
+    ASSERT(eb_csp_allows_source(&p, EB_CSP_IMG_SRC, "https://a.com/x.png") == true);
+}
+
 int main(void) {
     printf("=== Security Tests ===\n");
     RUN(test_xss_detect_script); RUN(test_xss_detect_event_handler);
     RUN(test_xss_detect_iframe); RUN(test_xss_detect_javascript_uri);
     RUN(test_xss_detect_data_uri); RUN(test_xss_safe_html);
+    RUN(test_csp_upgrade_insecure);
     RUN(test_xss_case_insensitive);
     RUN(test_safe_attribute); RUN(test_unsafe_attribute); RUN(test_unsafe_attribute_value);
     RUN(test_safe_url); RUN(test_unsafe_url); RUN(test_html_escape);
