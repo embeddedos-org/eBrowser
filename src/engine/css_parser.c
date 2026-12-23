@@ -133,9 +133,9 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     else if (strcasecmp(tag,"h6")==0) { s.font_size=11; s.font_weight=EB_FONT_WEIGHT_BOLD; }
     else if (strcasecmp(tag,"p")==0) { s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"b")==0||strcasecmp(tag,"strong")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; }
-    else if (strcasecmp(tag,"i")==0||strcasecmp(tag,"em")==0) { s.font_style=EB_FONT_STYLE_ITALIC; }
-    else if (strcasecmp(tag,"u")==0) { s.text_decoration=EB_TEXT_DECORATION_UNDERLINE; }
-    else if (strcasecmp(tag,"s")==0||strcasecmp(tag,"del")==0) { s.text_decoration=EB_TEXT_DECORATION_LINE_THROUGH; }
+    else if (strcasecmp(tag,"i")==0||strcasecmp(tag,"em")==0||strcasecmp(tag,"cite")==0||strcasecmp(tag,"dfn")==0||strcasecmp(tag,"var")==0||strcasecmp(tag,"address")==0) { s.font_style=EB_FONT_STYLE_ITALIC; }
+    else if (strcasecmp(tag,"u")==0||strcasecmp(tag,"ins")==0) { s.text_decoration=EB_TEXT_DECORATION_UNDERLINE; }
+    else if (strcasecmp(tag,"s")==0||strcasecmp(tag,"del")==0||strcasecmp(tag,"strike")==0) { s.text_decoration=EB_TEXT_DECORATION_LINE_THROUGH; }
     else if (strcasecmp(tag,"a")==0) { s.color=(eb_color_t){0,0,238,255}; s.text_decoration=EB_TEXT_DECORATION_UNDERLINE; }
     else if (strcasecmp(tag,"hr")==0) { s.border_width=1; s.border_color=(eb_color_t){128,128,128,255}; s.margin.top=8; s.margin.bottom=8; }
     else if (strcasecmp(tag,"body")==0) { s.margin.top=8; s.margin.right=8; s.margin.bottom=8; s.margin.left=8; }
