@@ -26,6 +26,7 @@ export default function NotesPage() {
   const handleDelete = async (id: number) => {
     await db.notes.delete(id);
     setNotes(prev => prev.filter(n => n.id !== id));
+    setEditing(null);
   };
 
   const handleNew = () => {
