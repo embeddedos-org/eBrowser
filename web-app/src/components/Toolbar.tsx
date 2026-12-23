@@ -153,7 +153,7 @@ export default function Toolbar() {
           }
         </button>
         <button
-          onClick={() => store.navigateTo(store.settings.homepage)}
+          onClick={() => store.navigateTo(normalizeInput(store.settings.homepage, store.getSearchUrl))}
           className="icon-btn"
           title={t('browser.home')}
           aria-label={t('browser.home')}
