@@ -179,6 +179,20 @@ TEST(test_set_attribute_null_name) {
     eb_dom_destroy(el);
 }
 
+TEST(test_inner_text_longer_than_a_text_node) {
+    static char text[10003], buf[12000];
+    memset(text, 'x', sizeof(text) - 1);
+    memcpy(text + EB_DOM_MAX_TEXT_LEN - 2, "\xC3\xA9", 2);   /* a character across the border */
+    eb_dom_node_t *n = eb_dom_create_element("p");
+    ASSERT(n != NULL);
+    ASSERT(eb_dom_set_inner_text(n, text));
+    ASSERT(strcmp(eb_dom_get_inner_text(n, buf, sizeof(buf)), text) == 0);
+    ASSERT(strlen(n->children[0]->text) == EB_DOM_MAX_TEXT_LEN - 2);
+    ASSERT(eb_dom_set_inner_text(n, "short") && n->child_count == 1);
+    ASSERT(eb_dom_set_inner_text(n, NULL) && n->child_count == 0);
+    eb_dom_destroy(n);
+}
+
 TEST(test_set_attribute_max) {
     eb_dom_node_t *el = eb_dom_create_element("div");
     char name[16];
@@ -367,6 +381,7 @@ int main(void) {
     RUN(test_find_by_id_deep);
     RUN(test_find_by_id_not_found);
     RUN(test_mixed_content_tree);
+    RUN(test_inner_text_longer_than_a_text_node);
     RUN(test_inner_text_nested_longer_than_text_node);
     RUN(test_inner_text_nested_truncates_to_buffer);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
