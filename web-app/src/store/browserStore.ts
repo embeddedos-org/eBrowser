@@ -448,7 +448,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       setCommandQuery: (q) => set(state => { state.commandQuery = q; }),
 
       addToast: (toast) => set(state => {
-        state.toasts.push({ id: `toast-${Date.now()}`, duration: 3000, ...toast });
+        state.toasts.push({ id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, duration: 3000, ...toast });
       }),
 
       removeToast: (id) => set(state => {
