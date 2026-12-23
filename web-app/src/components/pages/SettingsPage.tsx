@@ -8,6 +8,7 @@ import {
 import { useBrowserStore, type Settings as SettingsType } from '@/store/browserStore';
 import { SUPPORTED_LANGUAGES } from '@/i18n/config';
 import i18n from '@/i18n/config';
+import { clearBrowsingData } from '@/utils/browsingData';
 
 type Section = 'general' | 'appearance' | 'privacy' | 'search' | 'downloads' | 'languages' | 'accessibility' | 'advanced' | 'about';
 
@@ -236,9 +237,13 @@ export default function SettingsPage() {
             </SettingRow>
             <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
               <button
-                onClick={() => {
-                  if (confirm('Clear all browsing data? This cannot be undone.')) {
+                onClick={async () => {
+                  if (!confirm('Clear all browsing data? This cannot be undone.')) return;
+                  try {
+                    await clearBrowsingData();
                     addToast({ type: 'success', message: 'Browsing data cleared' });
+                  } catch {
+                    addToast({ type: 'error', message: 'Browsing data could not be cleared' });
                   }
                 }}
                 className="btn-danger gap-2"
