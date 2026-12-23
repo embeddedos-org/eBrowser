@@ -78,6 +78,16 @@ TEST(test_svg_parse_polyline) {
     ASSERT(svg.shapes[0].data.poly.points[2].x == 100);
 }
 
+TEST(test_svg_definitions_are_not_drawn) {
+    const char *s = "<svg><defs/><defs><clipPath id=\"a\"><rect width=\"9\" height=\"9\"/></clipPath><circle r=\"1\"/></defs>"
+                    "<circle r=\"5\"/><mask><rect width=\"9\" height=\"9\"/></mask><line x2=\"3\"/></svg>";
+    eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 2);
+    ASSERT(svg.shapes[0].type == EB_SVG_CIRCLE && svg.shapes[0].data.circle.r == 5);
+    ASSERT(svg.shapes[1].type == EB_SVG_LINE);
+}
+
 TEST(test_svg_parse_path_basic) {
     const char *s = "<svg><path d=\"M10 20 L30 40 L50 20 Z\" fill=\"orange\"/></svg>";
     eb_svg_element_t svg;
@@ -162,6 +172,7 @@ TEST(test_svg_attr_name_inside_value) {
 int main(void) {
     printf("=== SVG Parser Tests ===\n");
     RUN(test_svg_parse_null);
+    RUN(test_svg_definitions_are_not_drawn);
     RUN(test_svg_parse_rect);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
