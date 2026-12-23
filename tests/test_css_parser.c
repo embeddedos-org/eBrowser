@@ -226,6 +226,17 @@ TEST(test_parse_id_selector) {
     ASSERT(ss.rules[0].selector[0] == '#');
 }
 
+TEST(test_hex_with_alpha) {
+    eb_color_t c = eb_css_parse_color("#FF000080");
+    ASSERT(c.r == 255 && c.g == 0 && c.b == 0 && c.a == 128);
+    c = eb_css_parse_color("#12f8");
+    ASSERT(c.r == 17 && c.g == 34 && c.b == 255 && c.a == 136);
+    c = eb_css_parse_color("#123456");
+    ASSERT(c.r == 0x12 && c.g == 0x34 && c.b == 0x56 && c.a == 255);
+    c = eb_css_parse_color("#12345");
+    ASSERT(c.r == 0 && c.g == 0 && c.b == 0 && c.a == 255);
+}
+
 TEST(test_parse_class_selector) {
     const char *css = ".btn { padding: 10px; background-color: blue; }";
     eb_stylesheet_t ss;
@@ -486,6 +497,7 @@ int main(void) {
     RUN(test_parse_css_comments);
     RUN(test_parse_id_selector);
     RUN(test_parse_class_selector);
+    RUN(test_hex_with_alpha);
     RUN(test_parse_null_input);
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
