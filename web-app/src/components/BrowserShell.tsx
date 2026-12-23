@@ -15,7 +15,7 @@ export default function BrowserShell() {
   const {
     tabs, activeTabId, settings, isFullscreen, isZenMode,
     showDevTools, showFindBar, showDownloadsPanel, sidebarOpen,
-    sidebarPanel, setActiveTab
+    sidebarPanel, setActiveTab, updateTab
   } = useBrowserStore();
 
   const activeTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
@@ -24,8 +24,9 @@ export default function BrowserShell() {
   useEffect(() => {
     if (!activeTabId && tabs.length > 0) {
       setActiveTab(tabs[0].id);
+      updateTab(tabs[0].id, { zoom: settings.defaultZoom });
     }
-  }, [activeTabId, tabs, setActiveTab]);
+  }, [activeTabId, tabs, setActiveTab, updateTab, settings.defaultZoom]);
 
   const isIncognito = activeTab?.isIncognito ?? false;
 
