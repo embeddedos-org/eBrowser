@@ -119,7 +119,8 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     s.flex_direction = EB_FLEX_DIRECTION_ROW; s.justify_content = EB_JUSTIFY_FLEX_START; s.align_items = EB_ALIGN_STRETCH;
     if (!tag) return s;
     const char *block_tags[] = {"html","body","div","p","h1","h2","h3","h4","h5","h6","ul","ol","section","article",
-        "header","footer","nav","main","aside","form","blockquote","pre","hr","figure","figcaption","details","summary","fieldset","address",NULL};
+        "header","footer","nav","main","aside","form","blockquote","pre","hr","figure","figcaption","details","summary","fieldset","address",
+        "dl","dt","dd","center","legend","menu","dir","hgroup","search","listing","optgroup","option",NULL};
     for (int i = 0; block_tags[i]; i++) { if (strcasecmp(tag, block_tags[i]) == 0) { s.display = EB_DISPLAY_BLOCK; break; } }
     if (strcasecmp(tag,"li")==0) { s.display=EB_DISPLAY_LIST_ITEM; s.margin.left=40; s.list_style=EB_LIST_STYLE_DISC; }
     else if (strcasecmp(tag,"table")==0) { s.display=EB_DISPLAY_TABLE; s.border_width=1; }
@@ -144,6 +145,9 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     else if (strcasecmp(tag,"th")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; s.text_align=EB_TEXT_ALIGN_CENTER; }
     else if (strcasecmp(tag,"ol")==0) { s.list_style=EB_LIST_STYLE_DECIMAL; s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"ul")==0) { s.list_style=EB_LIST_STYLE_DISC; s.margin.top=16; s.margin.bottom=16; }
+    else if (strcasecmp(tag,"dl")==0||strcasecmp(tag,"menu")==0||strcasecmp(tag,"dir")==0) { s.margin.top=16; s.margin.bottom=16; }
+    else if (strcasecmp(tag,"dd")==0) { s.margin.left=40; }
+    else if (strcasecmp(tag,"center")==0) { s.text_align=EB_TEXT_ALIGN_CENTER; }
     else if (strcasecmp(tag,"mark")==0) { s.background_color=(eb_color_t){255,255,0,255}; }
     return s;
 }
