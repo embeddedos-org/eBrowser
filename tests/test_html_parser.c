@@ -283,6 +283,22 @@ TEST(test_parse_list) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_more_attributes_than_fit) {
+    char html[1024];
+    int n = snprintf(html, sizeof(html), "<div");
+    for (int i = 1; i <= 20; i++) n += snprintf(html + n, sizeof(html) - (size_t)n, " a%d=\"%d\"", i, i);
+    snprintf(html + n, sizeof(html) - (size_t)n, ">x</div>");
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *d = eb_dom_find_by_tag(doc, "div");
+    ASSERT(d != NULL);
+    ASSERT(d->attr_count == EB_DOM_MAX_ATTRS);
+    ASSERT(strcmp(eb_dom_get_attribute(d, "a16"), "16") == 0);
+    ASSERT(d->child_count == 1);
+    ASSERT(strcmp(d->children[0]->text, "x") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_table) {
     const char *html =
         "<table>"
@@ -493,6 +509,7 @@ int main(void) {
     RUN(test_tokenizer_lt_not_followed_by_tag_name_is_text);
     RUN(test_tokenizer_lt_text_then_tag);
     RUN(test_parse_lt_in_text_keeps_text);
+    RUN(test_more_attributes_than_fit);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }

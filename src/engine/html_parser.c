@@ -100,7 +100,7 @@ static void parse_attr_value(eb_tokenizer_t *tok, char *out, size_t max) {
 }
 
 static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
-    while (tok->pos < tok->len && token->attr_count < EB_DOM_MAX_ATTRS) {
+    while (tok->pos < tok->len) {
         skip_whitespace(tok);
         char c = peek(tok);
         if (c == '>' || c == '/' || c == '\0') break;
@@ -120,6 +120,7 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
             skip_whitespace(tok);
             parse_attr_value(tok, value, EB_DOM_MAX_ATTR_LEN);
         }
+        if (token->attr_count >= EB_DOM_MAX_ATTRS) continue; /* no room: read past it */
         strncpy(token->attrs[token->attr_count].name, name, EB_DOM_MAX_TAG_LEN - 1);
         strncpy(token->attrs[token->attr_count].value, value, EB_DOM_MAX_ATTR_LEN - 1);
         token->attr_count++;
