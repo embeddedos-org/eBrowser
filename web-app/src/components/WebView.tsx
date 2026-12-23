@@ -87,7 +87,7 @@ export default function WebView({ tab }: Props) {
   // Render internal pages
   if (internalPage) {
     return (
-      <div className="w-full h-full overflow-auto bg-white dark:bg-gray-900">
+      <div className="w-full h-full overflow-auto bg-white dark:bg-gray-900" style={{ zoom: tab.zoom / 100 }}>
         {internalPage}
       </div>
     );
