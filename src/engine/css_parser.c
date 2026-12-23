@@ -221,6 +221,12 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"flex-direction")==0) { if (strcasecmp(value,"column")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN; else if (strcasecmp(value,"row-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_ROW_REVERSE; else if (strcasecmp(value,"column-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN_REVERSE; else s->flex_direction=EB_FLEX_DIRECTION_ROW; }
     else if (strcmp(name,"justify-content")==0) { if (strcasecmp(value,"center")==0) s->justify_content=EB_JUSTIFY_CENTER; else if (strcasecmp(value,"flex-end")==0) s->justify_content=EB_JUSTIFY_FLEX_END; else if (strcasecmp(value,"space-between")==0) s->justify_content=EB_JUSTIFY_SPACE_BETWEEN; else if (strcasecmp(value,"space-around")==0) s->justify_content=EB_JUSTIFY_SPACE_AROUND; else s->justify_content=EB_JUSTIFY_FLEX_START; }
     else if (strcmp(name,"align-items")==0) { if (strcasecmp(value,"center")==0) s->align_items=EB_ALIGN_CENTER; else if (strcasecmp(value,"flex-start")==0) s->align_items=EB_ALIGN_FLEX_START; else if (strcasecmp(value,"flex-end")==0) s->align_items=EB_ALIGN_FLEX_END; else if (strcasecmp(value,"baseline")==0) s->align_items=EB_ALIGN_BASELINE; else s->align_items=EB_ALIGN_STRETCH; }
+    else if (strcmp(name,"flex")==0) {
+        /* flex: grow [shrink] [basis]; a value with only a basis grows by 1. */
+        if (strcasecmp(value,"none")==0||strcasecmp(value,"initial")==0) s->flex_grow=0;
+        else if (strcasecmp(value,"auto")==0) s->flex_grow=1;
+        else if (isdigit((unsigned char)*value)) { char *end; long grow=strtol(value,&end,10); s->flex_grow=(isalpha((unsigned char)*end)||*end=='%')?1:grow>1000?1000:(int)grow; }
+    }
     else if (strcmp(name,"flex-grow")==0) s->flex_grow=atoi(value);
     else if (strcmp(name,"gap")==0) s->gap=eb_css_parse_length(value);
 }
