@@ -237,7 +237,7 @@ function decodeHtmlEntities(text: string): string {
 }
 
 export function extractPageTitle(html: string): string {
-  const match = html.match(/<title[^>]*>([^<]*)<\/title>/i);
+  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   // Decode before trimming, so a boundary "&#32;" is trimmed like a literal space.
   return match ? decodeHtmlEntities(match[1]).trim() : '';
 }
