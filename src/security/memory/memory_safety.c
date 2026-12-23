@@ -117,7 +117,7 @@ char *eb_mem_strdup(eb_mem_safety_t *ctx, const char *str,
 }
 
 bool eb_mem_pool_create(eb_mem_safety_t *ctx, size_t bsz, size_t count) {
-    if (!ctx || ctx->pool_count >= EB_MEM_MAX_POOLS) return false;
+    if (!ctx || bsz == 0 || count == 0 || ctx->pool_count >= EB_MEM_MAX_POOLS) return false;
     eb_mem_pool_t *p = &ctx->pools[ctx->pool_count];
     p->block_size = bsz; p->block_count = count; p->used = 0;
     p->buffer = (uint8_t *)calloc(count, bsz);

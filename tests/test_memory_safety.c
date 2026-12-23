@@ -221,6 +221,15 @@ TEST(test_realloc_grow) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_pool_zero_size) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    ASSERT(eb_mem_pool_create(&ctx, 0, 4) == false);
+    ASSERT(eb_mem_pool_create(&ctx, 16, 0) == false);
+    ASSERT(ctx.pool_count == 0);
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_realloc_null_allocs) {
     eb_mem_safety_t ctx;
     eb_mem_safety_init(&ctx);
@@ -311,6 +320,7 @@ int main(void) {
     RUN(test_calloc_zeroed); RUN(test_realloc_grow);
     RUN(test_realloc_null_allocs);
     RUN(test_strdup); RUN(test_strdup_null);
+    RUN(test_pool_zero_size);
     RUN(test_pool_basic); RUN(test_pool_exhaustion);
     RUN(test_secure_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
