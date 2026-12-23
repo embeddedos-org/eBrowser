@@ -46,7 +46,7 @@ export default function DownloadsPanel() {
               )}
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">{item.filename}</div>
-                {item.size && <div className="text-xs text-gray-400">{getReadableFileSize(item.size)}</div>}
+                {item.size !== undefined && <div className="text-xs text-gray-400">{getReadableFileSize(item.size)}</div>}
               </div>
               {item.status === 'completed' && (
                 <button className="icon-btn w-5 h-5 flex-shrink-0" title="Open folder">

@@ -65,7 +65,7 @@ export default function DownloadsPage() {
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{item.filename}</div>
                 <div className="text-xs text-gray-400 truncate">{item.url}</div>
-                {item.status === 'downloading' && item.size && (
+                {item.status === 'downloading' && !!item.size && (
                   <div className="mt-1">
                     <div className="h-1 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                       <div
@@ -78,7 +78,7 @@ export default function DownloadsPage() {
                     </div>
                   </div>
                 )}
-                {item.size && item.status === 'completed' && (
+                {item.size !== undefined && item.status === 'completed' && (
                   <div className="text-xs text-gray-400">{getReadableFileSize(item.size)}</div>
                 )}
               </div>
