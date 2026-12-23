@@ -20,6 +20,26 @@ TEST(test_init) {
     eb_fw_destroy(&fw);
 }
 
+TEST(test_rule_priority) {
+    static eb_firewall_t fw;
+    eb_fw_init(&fw);
+    eb_fw_rule_t rule = {0};
+    rule.action = EB_FW_BLOCK;
+    rule.match_type = EB_FW_WILDCARD;
+    strcpy(rule.pattern, "*.example.com");
+    ASSERT(eb_fw_add_rule(&fw, &rule) == true);
+    rule.action = EB_FW_ALLOW;
+    rule.match_type = EB_FW_EXACT;
+    rule.priority = 10;
+    strcpy(rule.pattern, "api.example.com");
+    ASSERT(eb_fw_add_rule(&fw, &rule) == true);
+    rule.action = EB_FW_BLOCK;      /* same priority, added later */
+    ASSERT(eb_fw_add_rule(&fw, &rule) == true);
+    ASSERT(eb_fw_check(&fw, NULL, "api.example.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_ALLOW);
+    ASSERT(eb_fw_check(&fw, NULL, "www.example.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_BLOCK);
+    ASSERT(fw.rules[1].hits == 1);
+}
+
 TEST(test_block_domain) {
     static eb_firewall_t fw;
     eb_fw_init(&fw);
@@ -190,6 +210,7 @@ int main(void) {
     RUN(test_unblock_domain); RUN(test_unblock_nonexistent);
     RUN(test_wildcard_blocklist); RUN(test_wildcard_match_fn);
     RUN(test_cidr_match); RUN(test_force_https);
+    RUN(test_rule_priority);
     RUN(test_block_nonstandard_port); RUN(test_blocked_domain_check);
     RUN(test_custom_rule); RUN(test_rate_limiting);
     RUN(test_disabled_firewall); RUN(test_stats); RUN(test_null_args);

@@ -98,15 +98,21 @@ eb_fw_action_t eb_fw_check(eb_firewall_t *fw, const char *url,
     if (fw->force_https && proto == EB_FW_PROTO_HTTP) { fw->total_blocked++; return EB_FW_UPGRADE_HTTPS; }
     if (fw->block_nonstandard_ports && port != 80 && port != 443 && port != 8080 && port != 8443 && port != 0) { fw->total_blocked++; return EB_FW_BLOCK; }
     if (dom && !eb_fw_check_rate(fw, dom)) { fw->total_blocked++; return EB_FW_THROTTLE; }
+    eb_fw_rule_t *best = NULL;      /* highest priority, first added wins a tie */
     for (int i = 0; i < fw->rule_count; i++) {
         eb_fw_rule_t *r = &fw->rules[i];
-        if (!r->enabled) continue;
+        if (!r->enabled || (best && r->priority <= best->priority)) continue;
         if (r->protocol != EB_FW_PROTO_ANY && r->protocol != proto) continue;
         bool m = false;
         if (r->match_type == EB_FW_EXACT) m = dom && strcasecmp(r->pattern, dom) == 0;
         else if (r->match_type == EB_FW_WILDCARD) m = dom && eb_fw_wildcard_match(r->pattern, dom);
         else if (r->match_type == EB_FW_PORT_RANGE) m = port >= r->port_min && port <= r->port_max;
-        if (m) { r->hits++; if (r->action == EB_FW_BLOCK) fw->total_blocked++; else fw->total_allowed++; return r->action; }
+        if (m) best = r;
+    }
+    if (best) {
+        best->hits++;
+        if (best->action == EB_FW_BLOCK) fw->total_blocked++; else fw->total_allowed++;
+        return best->action;
     }
     fw->total_allowed++; return EB_FW_ALLOW;
 }
