@@ -263,6 +263,16 @@ TEST(test_resolve_id_selector) {
     ASSERT(s.background_color.r == 0x33);
 }
 
+TEST(test_width_and_height_that_are_not_lengths) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "width: fit-content; height: calc(100% - 20px)");
+    ASSERT(s.width_auto && s.height_auto);
+    eb_css_apply_inline_style(&s, "width: 50px; width: inherit; width: -5px; height: 0");
+    ASSERT(!s.width_auto && s.width == 50 && !s.height_auto && s.height == 0);
+    eb_css_apply_inline_style(&s, "width: Max-Content; height: auto");
+    ASSERT(s.width_auto && s.height_auto);
+}
+
 TEST(test_resolve_class_selector) {
     const char *css = ".active { color: green; }";
     eb_stylesheet_t ss;
@@ -490,6 +500,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_width_and_height_that_are_not_lengths);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);

@@ -148,6 +148,13 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+/* width and height: a length, or a word that means "from the content". */
+static void apply_size(int *size, bool *is_auto, const char *value) {
+    static const char *const from_content[] = {"auto","fit-content","max-content","min-content","initial","unset",NULL};
+    if (isdigit((unsigned char)*value)||*value=='.'||*value=='+') { *size=eb_css_parse_length(value); *is_auto=false; return; }
+    for (int i = 0; from_content[i]; i++) if (strcasecmp(value,from_content[i])==0) *is_auto=true;
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -207,8 +214,8 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"padding-right")==0) s->padding.right=eb_css_parse_length(value);
     else if (strcmp(name,"padding-bottom")==0) s->padding.bottom=eb_css_parse_length(value);
     else if (strcmp(name,"padding-left")==0) s->padding.left=eb_css_parse_length(value);
-    else if (strcmp(name,"width")==0) { if (strcasecmp(value,"auto")==0) s->width_auto=true; else { s->width=eb_css_parse_length(value); s->width_auto=false; } }
-    else if (strcmp(name,"height")==0) { if (strcasecmp(value,"auto")==0) s->height_auto=true; else { s->height=eb_css_parse_length(value); s->height_auto=false; } }
+    else if (strcmp(name,"width")==0) apply_size(&s->width,&s->width_auto,value);
+    else if (strcmp(name,"height")==0) apply_size(&s->height,&s->height_auto,value);
     else if (strcmp(name,"border-width")==0) s->border_width=eb_css_parse_length(value);
     else if (strcmp(name,"border-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->border_color=c; }
     else if (strcmp(name,"border-radius")==0) s->border_radius=eb_css_parse_length(value);
