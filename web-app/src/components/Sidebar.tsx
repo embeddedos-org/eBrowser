@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { X, Star, Clock, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBrowserStore } from '@/store/browserStore';
-import { historyDB, bookmarkDB, type HistoryEntry, type Bookmark } from '@/utils/database';
+import { historyDB, bookmarkDB, onDataChange, type HistoryEntry, type Bookmark } from '@/utils/database';
 
 export default function Sidebar() {
   const { t } = useTranslation();
@@ -12,8 +12,13 @@ export default function Sidebar() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
 
   useEffect(() => {
-    if (sidebarPanel === 'history') historyDB.getRecent(50).then(setHistory);
-    if (sidebarPanel === 'bookmarks') bookmarkDB.getAll().then(setBookmarks);
+    if (sidebarPanel !== 'history' && sidebarPanel !== 'bookmarks') return;
+    const load = () => {
+      if (sidebarPanel === 'history') historyDB.getRecent(50).then(setHistory);
+      else bookmarkDB.getAll().then(setBookmarks);
+    };
+    load();
+    return onDataChange(sidebarPanel, load);
   }, [sidebarPanel]);
 
   if (!sidebarPanel) return null;
