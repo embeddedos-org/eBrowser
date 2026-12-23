@@ -284,8 +284,8 @@ static bool selector_matches(const char *selector, const char *tag, const char *
     strncpy(part, start, plen);
     const char *p = part; bool has_constraint = false;
     while (*p) {
-        if (*p=='#') { has_constraint=true; p++; char id_buf[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_TAG_LEN-1) id_buf[i++]=*p++; if (!id||strcmp(id_buf,id)!=0) return false; }
-        else if (*p=='.') { has_constraint=true; p++; char cls[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_TAG_LEN-1) cls[i++]=*p++; if (!class_list_contains(class_name,cls)) return false; }
+        if (*p=='#') { has_constraint=true; p++; char id_buf[EB_CSS_MAX_SELECTOR]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_SELECTOR-1) id_buf[i++]=*p++; if (!id||strcmp(id_buf,id)!=0) return false; }
+        else if (*p=='.') { has_constraint=true; p++; char cls[EB_CSS_MAX_SELECTOR]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_SELECTOR-1) cls[i++]=*p++; if (!class_list_contains(class_name,cls)) return false; }
         else if (*p=='*') { has_constraint=true; p++; }
         else if (isalpha((unsigned char)*p)) { has_constraint=true; char tb[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&isalnum((unsigned char)*p)&&i<EB_CSS_MAX_TAG_LEN-1) tb[i++]=(char)tolower((unsigned char)*p++); if (strcasecmp(tb,tag)!=0) return false; }
         else { p++; }
