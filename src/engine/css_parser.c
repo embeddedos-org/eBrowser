@@ -316,7 +316,9 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, co
         if (s.font_style==def.font_style) s.font_style=parent_style->font_style;
         if (s.text_align==def.text_align) s.text_align=parent_style->text_align;
         if (s.line_height==0&&parent_style->line_height!=0) s.line_height=parent_style->line_height;
-        if (s.list_style==EB_LIST_STYLE_NONE&&parent_style->list_style!=EB_LIST_STYLE_NONE) s.list_style=parent_style->list_style;
+        /* The disc of an item is a default, not a value of its own. */
+        if (tag&&strcasecmp(tag,"li")==0) { if (s.list_style==def.list_style) s.list_style=parent_style->list_style; }
+        else if (s.list_style==EB_LIST_STYLE_NONE&&parent_style->list_style!=EB_LIST_STYLE_NONE) s.list_style=parent_style->list_style;
         if (s.text_transform==EB_TEXT_TRANSFORM_NONE) s.text_transform=parent_style->text_transform;
     }
     return s;
