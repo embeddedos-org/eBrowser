@@ -57,6 +57,7 @@ const resources = {
         placeholder: 'Search or enter URL',
         secure: 'Connection is secure',
         notSecure: 'Connection is not secure',
+        local: 'Local page',
         search: 'Search',
         go: 'Go',
       },

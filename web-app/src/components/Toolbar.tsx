@@ -172,7 +172,7 @@ export default function Toolbar() {
           {/* Security indicator */}
           <button
             className="flex-shrink-0 flex items-center p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-            title={securityLevel === 'secure' ? t('address.secure') : t('address.notSecure')}
+            title={securityLevel === 'secure' ? t('address.secure') : securityLevel === 'warning' || securityLevel === 'danger' ? t('address.notSecure') : t('address.local')}
             onClick={() => {/* show security info */}}
           >
             <SecurityIcon />
