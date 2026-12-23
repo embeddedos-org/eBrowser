@@ -60,6 +60,24 @@ TEST(test_level_tor) {
     eb_afp_destroy(&afp);
 }
 
+TEST(test_timing_large_values) {
+    eb_anti_fingerprint_t afp;
+    eb_afp_init(&afp);
+    double now = 1700000000000.0;
+    ASSERT(fabs(eb_afp_jitter_time(&afp, now) - now) < 2.0);
+    eb_afp_set_level(&afp, EB_AFP_TOR_LIKE);
+    double t = eb_afp_jitter_time(&afp, now + 50.0);
+    ASSERT(fabs(t - now) < 0.5);
+}
+
+TEST(test_timing_never_negative) {
+    eb_anti_fingerprint_t afp;
+    eb_afp_init(&afp);
+    for (int i = 0; i < 2000; i++) ASSERT(eb_afp_jitter_time(&afp, 0.02) >= 0.0);
+    eb_afp_set_level(&afp, EB_AFP_TOR_LIKE);
+    for (int i = 0; i < 2000; i++) ASSERT(eb_afp_jitter_time(&afp, 0.5) >= 0.0);
+}
+
 TEST(test_canvas_noise_modifies_pixels) {
     eb_anti_fingerprint_t afp;
     eb_afp_init(&afp);
@@ -214,6 +232,8 @@ int main(void) {
     RUN(test_canvas_noise_modifies_pixels); RUN(test_canvas_noise_off);
     RUN(test_block_canvas_read); RUN(test_webgl_spoofing);
     RUN(test_timing_jitter); RUN(test_font_restriction);
+    RUN(test_timing_large_values);
+    RUN(test_timing_never_negative);
     RUN(test_ua_spoofing); RUN(test_ua_randomize);
     RUN(test_screen_normalization); RUN(test_entropy_score);
     RUN(test_null_safety);

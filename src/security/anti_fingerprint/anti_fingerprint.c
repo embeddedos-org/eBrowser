@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+#include <math.h>
 
 static const char *s_default_fonts[] = {
     "serif","sans-serif","monospace","Arial","Courier New",
@@ -106,7 +107,7 @@ double eb_afp_jitter_time(const eb_anti_fingerprint_t *a, double real_ms) {
     double result = real_ms + jitter;
     if (a->timing_resolution_ms > 0) {
         double r = (double)a->timing_resolution_ms;
-        result = ((int)(result / r)) * r;
+        result = trunc(result / r) * r;
     }
     return result;
 }
