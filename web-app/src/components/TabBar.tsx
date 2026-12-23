@@ -184,6 +184,14 @@ function TabItem({
       onContextMenu={onContextMenu}
       onMouseDown={onMiddleClick}
       onClick={onActivate}
+      onKeyDown={(e) => {
+        // Not for keys that are pressed on the close button
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onActivate();
+        }
+      }}
+      tabIndex={0}
       title={tab.title}
       role="tab"
       aria-selected={isActive}
