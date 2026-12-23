@@ -181,6 +181,11 @@
   animation: loadingBar 1.5s ease-in-out infinite;
 }
 
+/* Settings > Appearance > Animations: off */
+.no-transitions * {
+  transition-duration: 0s !important;
+}
+
 /* Smooth page transitions */
 .page-enter {
   opacity: 0;
