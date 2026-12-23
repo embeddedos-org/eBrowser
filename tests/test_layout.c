@@ -179,6 +179,37 @@ TEST(test_compute_fixed_height) {
     eb_dom_destroy(dom);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_cell_content;
+static eb_dom_node_t *lay_out_cell_content(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_cell_content, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_cell_content, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_cell_content, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_cell_content(const char *tag, int nth) {
+    for (int i = 0; i < lay_cell_content.box_count; i++) {
+        const eb_dom_node_t *n = lay_cell_content.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_cell_content.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_nested_content_of_a_table_cell) {
+    eb_dom_node_t *dom = lay_out_cell_content("<p>x</p><table><tr><td>t</td><td><b>one</b></td></tr></table>");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *td = box_cell_content("td", 1), *one = box_cell_content("#text", 2), *tr = box_cell_content("tr", 0);
+    ASSERT(td && one && tr);
+    ASSERT(one->x >= td->x && one->y >= td->y && one->width == 24 && one->height == 20);
+    ASSERT(one->y + one->height <= tr->y + tr->height);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_compute_null) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 800, 480);
@@ -323,6 +354,7 @@ int main(void) {
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
     RUN(test_build_nested_divs);
+    RUN(test_nested_content_of_a_table_cell);
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
     RUN(test_build_null_context);

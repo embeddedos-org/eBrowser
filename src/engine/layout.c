@@ -79,6 +79,7 @@ static void compute_table(eb_layout_box_t *box, int container_width) {
             int sc = cell->y;
             for (int j = 0; j < cell->child_count; j++) {
                 if (!cell->children[j]) continue;
+                if (cell->children[j]->child_count > 0) { compute_box(cell->children[j], cell->x, cell->y, cell->width, &sc); continue; }
                 cell->children[j]->x = cell->x; cell->children[j]->y = sc;
                 cell->children[j]->width = cell->width; cell->children[j]->height = cell->children[j]->style.font_size + 4;
                 sc += cell->children[j]->height;
