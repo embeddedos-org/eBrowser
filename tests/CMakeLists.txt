@@ -8,6 +8,10 @@ add_executable(test_html_parser test_html_parser.c)
 target_link_libraries(test_html_parser PRIVATE eBrowser_engine)
 add_test(NAME test_html_parser COMMAND test_html_parser)
 
+add_executable(test_ascii test_ascii.c)
+target_link_libraries(test_ascii PRIVATE eBrowser_engine)
+add_test(NAME test_ascii COMMAND test_ascii)
+
 add_executable(test_css_parser test_css_parser.c)
 target_link_libraries(test_css_parser PRIVATE eBrowser_engine)
 add_test(NAME test_css_parser COMMAND test_css_parser)

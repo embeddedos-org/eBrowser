@@ -31,7 +31,9 @@ missing SDK or runtime explicitly.
 ## Change discipline
 
 Preserve C11 portability, warning-clean builds, ownership rules, and bounds
-checks. Never weaken TLS verification, origin/referrer handling, sandboxing, or
+checks. Classify and lowercase characters in `src/` with the helpers in
+`eBrowser/ascii.h`, not `<ctype.h>`, whose answers change with the C locale.
+Never weaken TLS verification, origin/referrer handling, sandboxing, or
 input validation to make a test pass. Do not commit build directories, fetched
 dependencies, credentials, certificates, or generated packages.
 

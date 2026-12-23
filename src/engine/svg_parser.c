@@ -3,11 +3,11 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <stdio.h>
 
 static void skip_ws(const char **p, const char *end) {
-    while (*p < end && isspace((unsigned char)**p)) (*p)++;
+    while (*p < end && eb_is_ascii_space((unsigned char)**p)) (*p)++;
 }
 
 static int parse_int(const char **p, const char *end) {
@@ -15,8 +15,8 @@ static int parse_int(const char **p, const char *end) {
     int sign = 1;
     if (*p < end && **p == '-') { sign = -1; (*p)++; }
     int val = 0;
-    while (*p < end && isdigit((unsigned char)**p)) { val = val * 10 + (**p - '0'); (*p)++; }
-    if (*p < end && **p == '.') { (*p)++; while (*p < end && isdigit((unsigned char)**p)) (*p)++; }
+    while (*p < end && eb_is_ascii_digit((unsigned char)**p)) { val = val * 10 + (**p - '0'); (*p)++; }
+    if (*p < end && **p == '.') { (*p)++; while (*p < end && eb_is_ascii_digit((unsigned char)**p)) (*p)++; }
     return val * sign;
 }
 
@@ -35,19 +35,19 @@ static bool find_attr(const char *ts, const char *te, const char *name, char *ou
             if (p < te) p++;
             continue;
         }
-        bool at_start = (p == ts) || isspace((unsigned char)p[-1]);
-        if (at_start && strncasecmp(p, name, nlen) == 0 && (p[nlen] == '=' || isspace((unsigned char)p[nlen]))) {
+        bool at_start = (p == ts) || eb_is_ascii_space((unsigned char)p[-1]);
+        if (at_start && strncasecmp(p, name, nlen) == 0 && (p[nlen] == '=' || eb_is_ascii_space((unsigned char)p[nlen]))) {
             p += nlen;
-            while (p < te && isspace((unsigned char)*p)) p++;
+            while (p < te && eb_is_ascii_space((unsigned char)*p)) p++;
             if (p < te && *p == '=') {
                 p++;
-                while (p < te && isspace((unsigned char)*p)) p++;
+                while (p < te && eb_is_ascii_space((unsigned char)*p)) p++;
                 char q = 0;
                 if (p < te && (*p == '"' || *p == '\'')) { q = *p; p++; }
                 size_t i = 0;
                 while (p < te && i < out_size - 1) {
                     if (q && *p == q) break;
-                    if (!q && (isspace((unsigned char)*p) || *p == '>' || *p == '/')) break;
+                    if (!q && (eb_is_ascii_space((unsigned char)*p) || *p == '>' || *p == '/')) break;
                     out[i++] = *p++;
                 }
                 out[i] = '\0';
@@ -79,10 +79,10 @@ static void parse_points(const char *pts, eb_svg_point_t *out, int *count, int m
     while (p < end && *count < max) {
         skip_ws(&p, end); if (p >= end) break;
         int x = parse_int(&p, end);
-        while (p < end && (*p == ',' || isspace((unsigned char)*p))) p++;
+        while (p < end && (*p == ',' || eb_is_ascii_space((unsigned char)*p))) p++;
         int y = parse_int(&p, end);
         out[*count].x = x; out[*count].y = y; (*count)++;
-        while (p < end && (*p == ',' || isspace((unsigned char)*p))) p++;
+        while (p < end && (*p == ',' || eb_is_ascii_space((unsigned char)*p))) p++;
     }
 }
 
@@ -94,13 +94,13 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
     while (p < end && *count < max) {
         skip_ws(&p, end); if (p >= end) break;
         char cmd = *p;
-        if (isalpha((unsigned char)cmd)) p++; else cmd = 'L';
+        if (eb_is_ascii_alpha((unsigned char)cmd)) p++; else cmd = 'L';
         skip_ws(&p, end);
         switch (cmd) {
-            case 'M': cx=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; cy=parse_int(&p,end); break;
-            case 'm': cx+=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; cy+=parse_int(&p,end); break;
-            case 'L': cx=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; cy=parse_int(&p,end); break;
-            case 'l': cx+=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; cy+=parse_int(&p,end); break;
+            case 'M': cx=parse_int(&p,end); while(p<end&&(*p==','||eb_is_ascii_space((unsigned char)*p)))p++; cy=parse_int(&p,end); break;
+            case 'm': cx+=parse_int(&p,end); while(p<end&&(*p==','||eb_is_ascii_space((unsigned char)*p)))p++; cy+=parse_int(&p,end); break;
+            case 'L': cx=parse_int(&p,end); while(p<end&&(*p==','||eb_is_ascii_space((unsigned char)*p)))p++; cy=parse_int(&p,end); break;
+            case 'l': cx+=parse_int(&p,end); while(p<end&&(*p==','||eb_is_ascii_space((unsigned char)*p)))p++; cy+=parse_int(&p,end); break;
             case 'H': cx=parse_int(&p,end); break;
             case 'h': cx+=parse_int(&p,end); break;
             case 'V': cy=parse_int(&p,end); break;
@@ -109,7 +109,7 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
             default: p++; continue;
         }
         out[*count].x=cx; out[*count].y=cy; (*count)++;
-        while(p<end&&(*p==','||isspace((unsigned char)*p)))p++;
+        while(p<end&&(*p==','||eb_is_ascii_space((unsigned char)*p)))p++;
     }
 }
 
@@ -123,7 +123,7 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
         p++; if (p >= end) break;
         if (*p=='/'||*p=='!') { while(p<end&&*p!='>') p++; if(p<end) p++; continue; }
         char tag[32]={0}; size_t ti=0;
-        while(p<end&&ti<sizeof(tag)-1&&(isalnum((unsigned char)*p)||*p=='-'||*p=='_')) tag[ti++]=(char)tolower((unsigned char)*p++);
+        while(p<end&&ti<sizeof(tag)-1&&(eb_is_ascii_alnum((unsigned char)*p)||*p=='-'||*p=='_')) tag[ti++]=(char)eb_ascii_tolower((unsigned char)*p++);
         tag[ti]='\0';
         const char *tcs=p; while(p<end&&*p!='>') p++; const char *tce=p; if(p<end) p++;
         if (strcmp(tag,"svg")==0) {

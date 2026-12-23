@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <stdio.h>
 
 void eb_css_init_stylesheet(eb_stylesheet_t *ss) {
@@ -14,10 +14,10 @@ void eb_css_init_stylesheet(eb_stylesheet_t *ss) {
 static void trim(char *s) {
     if (!s) return;
     char *start = s;
-    while (*start && isspace((unsigned char)*start)) start++;
+    while (*start && eb_is_ascii_space((unsigned char)*start)) start++;
     if (start != s) memmove(s, start, strlen(start) + 1);
     size_t len = strlen(s);
-    while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
+    while (len > 0 && eb_is_ascii_space((unsigned char)s[len - 1])) s[--len] = '\0';
 }
 
 /* Parses one CSS color value into *out. Returns false, and leaves *out
@@ -25,13 +25,13 @@ static void trim(char *s) {
 static bool parse_color_value(const char *str, eb_color_t *out) {
     eb_color_t c = {0, 0, 0, 255};
     if (!str) return false;
-    while (isspace((unsigned char)*str)) str++;
+    while (eb_is_ascii_space((unsigned char)*str)) str++;
     if (*str == '#') {
         str++;
         unsigned int hex = 0;
         size_t len = 0;
         const char *p = str;
-        while (isxdigit((unsigned char)*p)) { p++; len++; }
+        while (eb_is_ascii_xdigit((unsigned char)*p)) { p++; len++; }
         if (len != 6 && len != 3) return false;
         sscanf(str, "%x", &hex);
         if (len == 6) { c.r = (uint8_t)((hex >> 16) & 0xFF); c.g = (uint8_t)((hex >> 8) & 0xFF); c.b = (uint8_t)(hex & 0xFF); }
@@ -72,12 +72,12 @@ static eb_color_t background_shorthand_color(const char *value) {
     eb_color_t none = {0, 0, 0, 0};
     const char *p = value;
     while (*p) {
-        while (*p && isspace((unsigned char)*p)) p++;
+        while (*p && eb_is_ascii_space((unsigned char)*p)) p++;
         if (!*p) break;
         char word[EB_CSS_MAX_VALUE] = {0};
         size_t n = 0;
         int depth = 0;
-        while (*p && (depth > 0 || !isspace((unsigned char)*p))) {
+        while (*p && (depth > 0 || !eb_is_ascii_space((unsigned char)*p))) {
             if (*p == '(') depth++;
             else if (*p == ')' && depth > 0) depth--;
             if (n < sizeof(word) - 1) word[n++] = *p;
@@ -89,19 +89,19 @@ static eb_color_t background_shorthand_color(const char *value) {
     return none;
 }
 
-int eb_css_parse_length(const char *str) { if (!str) return 0; while (isspace((unsigned char)*str)) str++; return atoi(str); }
+int eb_css_parse_length(const char *str) { if (!str) return 0; while (eb_is_ascii_space((unsigned char)*str)) str++; return atoi(str); }
 
 int eb_css_compute_specificity(const char *selector) {
     if (!selector) return 0;
     int ids=0, classes=0, elements=0;
     const char *p = selector;
     while (*p) {
-        if (*p=='#') { ids++; p++; while (*p&&(isalnum((unsigned char)*p)||*p=='-'||*p=='_')) p++; }
-        else if (*p=='.') { classes++; p++; while (*p&&(isalnum((unsigned char)*p)||*p=='-'||*p=='_')) p++; }
+        if (*p=='#') { ids++; p++; while (*p&&(eb_is_ascii_alnum((unsigned char)*p)||*p=='-'||*p=='_')) p++; }
+        else if (*p=='.') { classes++; p++; while (*p&&(eb_is_ascii_alnum((unsigned char)*p)||*p=='-'||*p=='_')) p++; }
         else if (*p=='[') { classes++; while (*p&&*p!=']') p++; if (*p) p++; }
-        else if (*p==':') { classes++; p++; while (*p&&(isalnum((unsigned char)*p)||*p=='-')) p++; }
+        else if (*p==':') { classes++; p++; while (*p&&(eb_is_ascii_alnum((unsigned char)*p)||*p=='-')) p++; }
         else if (*p=='>'||*p=='+'||*p=='~'||*p=='*') { p++; }
-        else if (isalpha((unsigned char)*p)) { elements++; while (*p&&(isalnum((unsigned char)*p)||*p=='-')) p++; }
+        else if (eb_is_ascii_alpha((unsigned char)*p)) { elements++; while (*p&&(eb_is_ascii_alnum((unsigned char)*p)||*p=='-')) p++; }
         else { p++; }
     }
     return (ids*100)+(classes*10)+elements;
@@ -229,7 +229,7 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
     if (!ss||!css||len==0) return false;
     size_t pos = 0;
     while (pos < len && ss->rule_count < EB_CSS_MAX_RULES) {
-        while (pos < len && isspace((unsigned char)css[pos])) pos++;
+        while (pos < len && eb_is_ascii_space((unsigned char)css[pos])) pos++;
         if (pos >= len) break;
         if (css[pos]=='/'&&pos+1<len&&css[pos+1]=='*') { pos+=2; while (pos+1<len&&!(css[pos]=='*'&&css[pos+1]=='/')) pos++; if (pos+1<len) pos+=2; continue; }
         if (css[pos]=='@') { while (pos<len&&css[pos]!='{') pos++; if (pos<len) { pos++; int depth=1; while (pos<len&&depth>0) { if (css[pos]=='{') depth++; else if (css[pos]=='}') depth--; pos++; } } continue; }
@@ -240,7 +240,7 @@ bool eb_css_parse(eb_stylesheet_t *ss, const char *css, size_t len) {
         strncpy(rule->selector, sel, EB_CSS_MAX_SELECTOR-1);
         rule->specificity = eb_css_compute_specificity(sel);
         while (pos<len&&css[pos]!='}'&&rule->prop_count<EB_CSS_MAX_PROPERTIES) {
-            while (pos<len&&isspace((unsigned char)css[pos])) pos++;
+            while (pos<len&&eb_is_ascii_space((unsigned char)css[pos])) pos++;
             if (pos>=len||css[pos]=='}') break;
             char name[EB_CSS_MAX_VALUE]={0}; size_t ni=0;
             while (pos<len&&css[pos]!=':'&&css[pos]!='}'&&ni<EB_CSS_MAX_VALUE-1) name[ni++]=css[pos++];
@@ -264,9 +264,9 @@ static bool class_list_contains(const char *list, const char *name) {
     if (!list || n == 0) return false;
     const char *p = list;
     while (*p) {
-        while (*p && isspace((unsigned char)*p)) p++;
+        while (*p && eb_is_ascii_space((unsigned char)*p)) p++;
         const char *start = p;
-        while (*p && !isspace((unsigned char)*p)) p++;
+        while (*p && !eb_is_ascii_space((unsigned char)*p)) p++;
         if ((size_t)(p - start) == n && strncmp(start, name, n) == 0) return true;
     }
     return false;
@@ -275,9 +275,9 @@ static bool class_list_contains(const char *list, const char *name) {
 static bool selector_matches(const char *selector, const char *tag, const char *id, const char *class_name) {
     if (!selector||!tag) return false;
     const char *last = selector+strlen(selector)-1;
-    while (last>selector&&isspace((unsigned char)*last)) last--;
+    while (last>selector&&eb_is_ascii_space((unsigned char)*last)) last--;
     const char *start = last;
-    while (start>selector&&!isspace((unsigned char)*(start-1))&&*(start-1)!='>') start--;
+    while (start>selector&&!eb_is_ascii_space((unsigned char)*(start-1))&&*(start-1)!='>') start--;
     char part[EB_CSS_MAX_SELECTOR]={0};
     size_t plen = (size_t)(last-start+1);
     if (plen>=EB_CSS_MAX_SELECTOR) plen=EB_CSS_MAX_SELECTOR-1;
@@ -287,7 +287,7 @@ static bool selector_matches(const char *selector, const char *tag, const char *
         if (*p=='#') { has_constraint=true; p++; char id_buf[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_TAG_LEN-1) id_buf[i++]=*p++; if (!id||strcmp(id_buf,id)!=0) return false; }
         else if (*p=='.') { has_constraint=true; p++; char cls[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&*p!='.'&&*p!='#'&&i<EB_CSS_MAX_TAG_LEN-1) cls[i++]=*p++; if (!class_list_contains(class_name,cls)) return false; }
         else if (*p=='*') { has_constraint=true; p++; }
-        else if (isalpha((unsigned char)*p)) { has_constraint=true; char tb[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&isalnum((unsigned char)*p)&&i<EB_CSS_MAX_TAG_LEN-1) tb[i++]=(char)tolower((unsigned char)*p++); if (strcasecmp(tb,tag)!=0) return false; }
+        else if (eb_is_ascii_alpha((unsigned char)*p)) { has_constraint=true; char tb[EB_CSS_MAX_TAG_LEN]={0}; size_t i=0; while (*p&&eb_is_ascii_alnum((unsigned char)*p)&&i<EB_CSS_MAX_TAG_LEN-1) tb[i++]=(char)eb_ascii_tolower((unsigned char)*p++); if (strcasecmp(tb,tag)!=0) return false; }
         else { p++; }
     }
     return has_constraint;
@@ -327,10 +327,10 @@ void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_cs
     char buf[EB_CSS_MAX_VALUE*2]; strncpy(buf,inline_css,sizeof(buf)-1); buf[sizeof(buf)-1]='\0';
     char *p = buf;
     while (*p) {
-        while (*p&&isspace((unsigned char)*p)) p++; if (!*p) break;
+        while (*p&&eb_is_ascii_space((unsigned char)*p)) p++; if (!*p) break;
         char *ns=p; while (*p&&*p!=':') p++; if (!*p) break; *p='\0';
         char name[EB_CSS_MAX_VALUE]={0}; strncpy(name,ns,EB_CSS_MAX_VALUE-1); trim(name); p++;
-        while (*p&&isspace((unsigned char)*p)) p++; char *vs=p; while (*p&&*p!=';') p++; if (*p) { *p='\0'; p++; }
+        while (*p&&eb_is_ascii_space((unsigned char)*p)) p++; char *vs=p; while (*p&&*p!=';') p++; if (*p) { *p='\0'; p++; }
         char value[EB_CSS_MAX_VALUE]={0}; strncpy(value,vs,EB_CSS_MAX_VALUE-1); trim(value);
         if (name[0]&&value[0]) apply_property(style,name,value);
     }

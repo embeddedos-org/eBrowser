@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 
 void eb_reader_init(eb_reader_mode_t *rm) {
     if (!rm) return; memset(rm, 0, sizeof(*rm));
@@ -31,7 +31,7 @@ static int count_words(const char *text) {
     if (!text) return 0;
     int n = 0; bool in_word = false;
     for (; *text; text++) {
-        if (isspace((unsigned char)*text)) in_word = false;
+        if (eb_is_ascii_space((unsigned char)*text)) in_word = false;
         else if (!in_word) { in_word = true; n++; }
     }
     return n;

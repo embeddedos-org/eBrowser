@@ -3,7 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <stdio.h>
 
 // --- CSP ---
@@ -32,7 +32,7 @@ bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
     if (!policy || !header) return false;
     const char *p = header;
     while (*p && policy->rule_count < EB_CSP_MAX_DIRECTIVES) {
-        while (*p && isspace((unsigned char)*p)) p++;
+        while (*p && eb_is_ascii_space((unsigned char)*p)) p++;
         if (!*p) break;
         const char *dir_start = p;
         while (*p && *p != ' ' && *p != ';') p++;
@@ -43,7 +43,7 @@ bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
         memcpy(dir_name, dir_start, dir_len);
         rule->directive = parse_directive_name(dir_name);
         while (*p && *p != ';') {
-            while (*p && isspace((unsigned char)*p)) p++;
+            while (*p && eb_is_ascii_space((unsigned char)*p)) p++;
             if (!*p || *p == ';') break;
             const char *src_start = p;
             while (*p && *p != ' ' && *p != ';') p++;
@@ -108,7 +108,7 @@ static bool ci_strstr(const char *haystack, const char *needle) {
     for (size_t i = 0; i <= hlen - nlen; i++) {
         bool match = true;
         for (size_t j = 0; j < nlen; j++) {
-            if (tolower((unsigned char)haystack[i+j]) != tolower((unsigned char)needle[j])) {
+            if (eb_ascii_tolower((unsigned char)haystack[i+j]) != eb_ascii_tolower((unsigned char)needle[j])) {
                 match = false; break;
             }
         }
@@ -150,7 +150,7 @@ bool eb_xss_is_safe_attribute(const char *attr_name, const char *attr_value) {
 
 bool eb_xss_is_safe_url(const char *url) {
     if (!url) return false;
-    while (isspace((unsigned char)*url)) url++;
+    while (eb_is_ascii_space((unsigned char)*url)) url++;
     if (strncasecmp(url, "javascript:", 11) == 0) return false;
     if (strncasecmp(url, "vbscript:", 9) == 0) return false;
     if (strncasecmp(url, "data:text/html", 14) == 0) return false;
@@ -197,7 +197,7 @@ int eb_xss_sanitize_html(const char *input, size_t in_len, char *output, size_t 
 
 eb_url_safety_t eb_security_check_url(const char *url) {
     if (!url) return EB_URL_SUSPICIOUS;
-    while (isspace((unsigned char)*url)) url++;
+    while (eb_is_ascii_space((unsigned char)*url)) url++;
     if (strncasecmp(url, "javascript:", 11) == 0) return EB_URL_BLOCKED_JAVASCRIPT;
     if (strncasecmp(url, "data:", 5) == 0) return EB_URL_BLOCKED_DATA;
     if (strncasecmp(url, "vbscript:", 9) == 0) return EB_URL_BLOCKED_JAVASCRIPT;

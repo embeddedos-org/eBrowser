@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 
 void eb_tb_init(eb_tracker_blocker_t *tb) {
     if (!tb) return; memset(tb, 0, sizeof(*tb));
@@ -53,7 +53,7 @@ static bool pattern_match(const char *pat, const char *url) {
             if (!f) return false;
             u = f; continue;
         }
-        if (tolower((unsigned char)*p) != tolower((unsigned char)*u)) return false;
+        if (eb_ascii_tolower((unsigned char)*p) != eb_ascii_tolower((unsigned char)*u)) return false;
         p++; u++;
     }
     return *p == '\0' || (*p == '*' && *(p+1) == '\0');
@@ -63,7 +63,7 @@ int eb_tb_parse_filter_line(eb_tracker_blocker_t *tb, const char *line) {
     if (!tb || !line) return -1;
     if (tb->filter_count >= EB_TB_MAX_FILTERS) return -1;
     /* Skip comments and empty lines */
-    while (*line && isspace((unsigned char)*line)) line++;
+    while (*line && eb_is_ascii_space((unsigned char)*line)) line++;
     if (!*line || *line == '!' || *line == '[') return 0;
 
     eb_tb_filter_t *f = &tb->filters[tb->filter_count];

@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <ctype.h>
+#include "eBrowser/ascii.h"
 #include <time.h>
 
 static uint64_t fw_now(void) {
@@ -62,9 +62,9 @@ int eb_fw_load_blocklist(eb_firewall_t *fw, const char *path) {
     while (fgets(line, sizeof(line), f)) {
         char *nl = strchr(line, '\n'); if (nl) *nl = '\0';
         char *c = strchr(line, '#'); if (c) *c = '\0';
-        char *s = line; while (*s && isspace((unsigned char)*s)) s++;
+        char *s = line; while (*s && eb_is_ascii_space((unsigned char)*s)) s++;
         if (!*s) continue;
-        char *e = s + strlen(s) - 1; while (e > s && isspace((unsigned char)*e)) *e-- = '\0';
+        char *e = s + strlen(s) - 1; while (e > s && eb_is_ascii_space((unsigned char)*e)) *e-- = '\0';
         if (eb_fw_block_domain(fw, s)) n++;
     }
     fclose(f); return n;
@@ -77,7 +77,7 @@ bool eb_fw_wildcard_match(const char *pat, const char *dom) {
     while (*p && *d) {
         if (*p == '*') { p++; if (*p == '.') p++;
             const char *dot = strchr(d, '.'); if (dot) d = dot + 1; else return !*p;
-        } else { if (tolower((unsigned char)*p) != tolower((unsigned char)*d)) return false; p++; d++; }
+        } else { if (eb_ascii_tolower((unsigned char)*p) != eb_ascii_tolower((unsigned char)*d)) return false; p++; d++; }
     }
     return !*p && !*d;
 }
