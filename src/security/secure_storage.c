@@ -127,11 +127,12 @@ eb_store_status_t eb_store_get_string(eb_secure_store_t *store, const char *key,
     size_t len = 0;
     eb_store_status_t rc = eb_store_get(store, key, buf, &len);
     if (rc != EB_STORE_OK) return rc;
-    if (len >= max_len) len = max_len - 1;
+    bool fits = len < max_len;
+    if (!fits) len = 0;
     memcpy(value, buf, len);
     value[len] = '\0';
     eb_crypto_secure_zero(buf, sizeof(buf));
-    return EB_STORE_OK;
+    return fits ? EB_STORE_OK : EB_STORE_ERR_INVALID;
 }
 
 eb_store_status_t eb_store_clear(eb_secure_store_t *store) {
