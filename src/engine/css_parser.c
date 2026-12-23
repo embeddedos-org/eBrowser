@@ -148,6 +148,19 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+/* True if one of the space-separated words of value is word. */
+static bool has_word(const char *value, const char *word) {
+    size_t n = strlen(word);
+    while (*value) {
+        while (isspace((unsigned char)*value)) value++;
+        size_t len = 0;
+        while (value[len] && !isspace((unsigned char)value[len])) len++;
+        if (len == n && strncasecmp(value, word, n) == 0) return true;
+        value += len;
+    }
+    return false;
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -214,9 +227,10 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"border-radius")==0) s->border_radius=eb_css_parse_length(value);
     else if (strcmp(name,"line-height")==0) s->line_height=eb_css_parse_length(value);
     else if (strcmp(name,"list-style")==0||strcmp(name,"list-style-type")==0) {
-        if (strcasecmp(value,"none")==0) s->list_style=EB_LIST_STYLE_NONE; else if (strcasecmp(value,"disc")==0) s->list_style=EB_LIST_STYLE_DISC;
-        else if (strcasecmp(value,"circle")==0) s->list_style=EB_LIST_STYLE_CIRCLE; else if (strcasecmp(value,"square")==0) s->list_style=EB_LIST_STYLE_SQUARE;
-        else if (strcasecmp(value,"decimal")==0) s->list_style=EB_LIST_STYLE_DECIMAL;
+        /* "none" is last: in "square none" it stands for the image. */
+        if (has_word(value,"disc")) s->list_style=EB_LIST_STYLE_DISC;
+        else if (has_word(value,"circle")) s->list_style=EB_LIST_STYLE_CIRCLE; else if (has_word(value,"square")) s->list_style=EB_LIST_STYLE_SQUARE;
+        else if (has_word(value,"decimal")) s->list_style=EB_LIST_STYLE_DECIMAL; else if (has_word(value,"none")) s->list_style=EB_LIST_STYLE_NONE;
     }
     else if (strcmp(name,"flex-direction")==0) { if (strcasecmp(value,"column")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN; else if (strcasecmp(value,"row-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_ROW_REVERSE; else if (strcasecmp(value,"column-reverse")==0) s->flex_direction=EB_FLEX_DIRECTION_COLUMN_REVERSE; else s->flex_direction=EB_FLEX_DIRECTION_ROW; }
     else if (strcmp(name,"justify-content")==0) { if (strcasecmp(value,"center")==0) s->justify_content=EB_JUSTIFY_CENTER; else if (strcasecmp(value,"flex-end")==0) s->justify_content=EB_JUSTIFY_FLEX_END; else if (strcasecmp(value,"space-between")==0) s->justify_content=EB_JUSTIFY_SPACE_BETWEEN; else if (strcasecmp(value,"space-around")==0) s->justify_content=EB_JUSTIFY_SPACE_AROUND; else s->justify_content=EB_JUSTIFY_FLEX_START; }
