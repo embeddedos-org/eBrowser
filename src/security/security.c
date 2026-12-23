@@ -41,6 +41,12 @@ bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
         char dir_name[64] = {0};
         if (dir_len >= sizeof(dir_name)) dir_len = sizeof(dir_name) - 1;
         memcpy(dir_name, dir_start, dir_len);
+        if (strcasecmp(dir_name, "upgrade-insecure-requests") == 0) {
+            policy->upgrade_insecure = true;
+            while (*p && *p != ';') p++;
+            if (*p == ';') p++;
+            continue;
+        }
         rule->directive = parse_directive_name(dir_name);
         while (*p && *p != ';') {
             while (*p && isspace((unsigned char)*p)) p++;
@@ -54,8 +60,6 @@ bool eb_csp_parse(eb_csp_policy_t *policy, const char *header) {
                     policy->block_inline_scripts = false;
                 if (strncmp(rule->sources[rule->source_count], "'unsafe-eval'", 13) == 0)
                     policy->block_eval = false;
-                if (strncmp(rule->sources[rule->source_count], "upgrade-insecure-requests", 25) == 0)
-                    policy->upgrade_insecure = true;
                 rule->source_count++;
             }
         }
