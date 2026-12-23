@@ -263,6 +263,18 @@ TEST(test_resolve_id_selector) {
     ASSERT(s.background_color.r == 0x33);
 }
 
+TEST(test_flex_shorthand) {
+    static const struct { const char *css; int grow; } cases[] = {
+        {"flex: 1", 1}, {"flex: 2 1 0%", 2}, {"flex: auto", 1}, {"flex-grow: 3; flex: none", 0}, {"flex-grow: 3; flex: initial", 0},
+        {"flex: 200px", 1}, {"flex-grow: 3; flex: nonsense", 3}, {"flex: 0 0 50px", 0},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style("div");
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.flex_grow == cases[i].grow);
+    }
+}
+
 TEST(test_resolve_class_selector) {
     const char *css = ".active { color: green; }";
     eb_stylesheet_t ss;
@@ -490,6 +502,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_flex_shorthand);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);
