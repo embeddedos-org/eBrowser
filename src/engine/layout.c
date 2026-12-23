@@ -51,6 +51,13 @@ eb_layout_box_t *eb_layout_build(eb_layout_context_t *ctx, eb_dom_node_t *dom, c
     return build_tree(ctx, dom, ss, NULL);
 }
 
+/* The number of characters in a UTF-8 text. */
+static int char_count(const char *text) {
+    int n = 0;
+    for (; *text; text++) if (((unsigned char)*text & 0xC0) != 0x80) n++;
+    return n;
+}
+
 static void compute_box(eb_layout_box_t *box, int container_x, int container_y, int container_width, int *cursor_y);
 
 static void compute_table(eb_layout_box_t *box, int container_width) {
@@ -164,7 +171,7 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
             child_cursor = child->y + child->height + child->style.margin.bottom;
         } else {
             int ew = child->style.font_size * 8;
-            if (child->node && child->node->type == EB_NODE_TEXT) ew = (int)strlen(child->node->text) * (child->style.font_size / 2);
+            if (child->node && child->node->type == EB_NODE_TEXT) ew = char_count(child->node->text) * (child->style.font_size / 2);
             if (line_x + ew > ix + cw && line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
             child->x = line_x; child->y = child_cursor; child->width = ew; child->height = child->style.font_size + 4;
             int sc = child->y;

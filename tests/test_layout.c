@@ -94,6 +94,39 @@ TEST(test_build_null_context) {
 
 // --- Layout Computation ---
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_utf8_text_width;
+static eb_dom_node_t *lay_out_utf8_text_width(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_utf8_text_width, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_utf8_text_width, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_utf8_text_width, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_utf8_text_width(const char *tag, int nth) {
+    for (int i = 0; i < lay_utf8_text_width.box_count; i++) {
+        const eb_dom_node_t *n = lay_utf8_text_width.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_utf8_text_width.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_text_width_counts_characters) {
+    static const struct { const char *text; int width; } cases[] = {
+        {"\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9", 32}, {"\xE6\x97\xA5\xE6\x9C\xAC", 16}, {"\xF0\x9F\x98\x80" "a", 16}, {"abcd", 32},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_dom_node_t *dom = lay_out_utf8_text_width(cases[i].text);
+        ASSERT(dom != NULL);
+        ASSERT(box_utf8_text_width("#text", 0) && box_utf8_text_width("#text", 0)->width == cases[i].width);
+        eb_dom_destroy(dom);
+    }
+}
+
 TEST(test_compute_block_width) {
     const char *html = "<html><body><div><p>Content</p></div></body></html>";
     eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
@@ -327,6 +360,7 @@ int main(void) {
     RUN(test_build_null_dom);
     RUN(test_build_null_context);
     RUN(test_compute_block_width);
+    RUN(test_text_width_counts_characters);
     RUN(test_compute_block_stacking);
     RUN(test_compute_margin_spacing);
     RUN(test_compute_padding);
