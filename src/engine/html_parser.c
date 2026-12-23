@@ -142,8 +142,12 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
             tok->pos += 3;
             token.type = EB_TOK_COMMENT;
             size_t ti = 0;
+            /* "<!-->" and "<!--->" are complete, empty comments. */
+            if (starts_with(tok, ">")) { tok->pos += 1; return token; }
+            if (starts_with(tok, "->")) { tok->pos += 2; return token; }
             while (tok->pos < tok->len && ti < EB_DOM_MAX_TEXT_LEN - 1) {
                 if (starts_with(tok, "-->")) { tok->pos += 3; break; }
+                if (starts_with(tok, "--!>")) { tok->pos += 4; break; }
                 token.text[ti++] = advance(tok);
             }
             token.text[ti] = '\0';

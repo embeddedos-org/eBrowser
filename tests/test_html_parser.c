@@ -458,6 +458,20 @@ TEST(test_parse_lt_in_text_keeps_text) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_comment_endings) {
+    static const char *const pages[] = {
+        "<!--><p>text</p>", "<!---><p>text</p>", "<!----><p>text</p>", "<!-- a --!><p>text</p>", "<!-- a > b --><p>text</p>"
+    };
+    for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
+        eb_dom_node_t *doc = eb_html_parse(pages[i], strlen(pages[i]));
+        ASSERT(doc != NULL);
+        ASSERT(doc->child_count == 2);
+        ASSERT(doc->children[0]->type == EB_NODE_COMMENT);
+        ASSERT(strcmp(doc->children[1]->tag, "p") == 0);
+        eb_dom_destroy(doc);
+    }
+}
+
 int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
@@ -482,6 +496,7 @@ int main(void) {
     RUN(test_parse_void_elements_in_context);
     RUN(test_parse_list);
     RUN(test_parse_table);
+    RUN(test_comment_endings);
     RUN(test_parse_form);
     RUN(test_parse_comments_preserved);
     RUN(test_parse_inline_styles);
