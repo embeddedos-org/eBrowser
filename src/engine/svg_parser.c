@@ -90,7 +90,7 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
     if (!d||!out||!count) return;
     *count = 0;
     const char *p = d, *end = d + strlen(d);
-    int cx = 0, cy = 0;
+    int cx = 0, cy = 0, start_x = 0, start_y = 0;
     while (p < end && *count < max) {
         skip_ws(&p, end); if (p >= end) break;
         char cmd = *p;
@@ -105,9 +105,10 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
             case 'h': cx+=parse_int(&p,end); break;
             case 'V': cy=parse_int(&p,end); break;
             case 'v': cy+=parse_int(&p,end); break;
-            case 'Z': case 'z': if(*count>0){cx=out[0].x;cy=out[0].y;} break;
+            case 'Z': case 'z': cx=start_x; cy=start_y; break;
             default: p++; continue;
         }
+        if (cmd=='M'||cmd=='m') { start_x=cx; start_y=cy; }
         out[*count].x=cx; out[*count].y=cy; (*count)++;
         while(p<end&&(*p==','||isspace((unsigned char)*p)))p++;
     }
