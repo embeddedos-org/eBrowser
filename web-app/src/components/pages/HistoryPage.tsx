@@ -14,13 +14,16 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let current = true;
     const loadHistory = async () => {
       setLoading(true);
       const data = query ? await historyDB.search(query) : await historyDB.getRecent(200);
+      if (!current) return;
       setHistory(data);
       setLoading(false);
     };
     loadHistory();
+    return () => { current = false; };
   }, [query]);
 
   const handleDelete = async (id: number) => {
