@@ -41,7 +41,9 @@ export default function CommandPalette() {
     { id: 'passwords', icon: <Key size={14} />, label: 'Saved Passwords', category: 'Pages', action: () => navigate('ebrowser://passwords') },
     { id: 'notes', icon: <FileText size={14} />, label: 'Notes', category: 'Pages', action: () => navigate('ebrowser://notes') },
     { id: 'reading-list', icon: <BookOpen size={14} />, label: 'Reading List', category: 'Pages', action: () => navigate('ebrowser://reading-list') },
-    { id: 'devtools', icon: <Command size={14} />, label: 'Toggle DevTools', shortcut: 'F12', category: 'Developer', action: () => { store.toggleDevTools(); store.toggleCommandPalette(); } },
+    ...(store.settings.enableDevTools
+      ? [{ id: 'devtools', icon: <Command size={14} />, label: 'Toggle DevTools', shortcut: 'F12', category: 'Developer', action: () => { store.toggleDevTools(); store.toggleCommandPalette(); } }]
+      : []),
     { id: 'dark-mode', icon: <Settings size={14} />, label: 'Toggle Dark Mode', category: 'Appearance', action: () => { store.updateSettings({ theme: store.settings.theme === 'dark' ? 'light' : 'dark' }); store.toggleCommandPalette(); } },
     { id: 'zen-mode', icon: <Command size={14} />, label: 'Toggle Zen Mode', category: 'View', action: () => { store.toggleZenMode(); store.toggleCommandPalette(); } },
   ];

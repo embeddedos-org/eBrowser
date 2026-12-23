@@ -115,7 +115,7 @@ export default function BrowserShell() {
 
           {/* DevTools Panel */}
           <AnimatePresence>
-            {showDevTools && (
+            {showDevTools && settings.enableDevTools && (
               <DevTools />
             )}
           </AnimatePresence>
