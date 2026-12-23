@@ -99,6 +99,18 @@ TEST(test_svg_parse_viewbox) {
     ASSERT(svg.height == 200);
 }
 
+TEST(test_svg_invalid_points) {
+    const char *s = "<svg><polygon points=\"10,10 20,20 x\"/><polyline points=\"+1,-2 .5,3 4\"/><polygon points=\"none\"/></svg>";
+    eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 3);
+    ASSERT(svg.shapes[0].data.poly.count == 2 && svg.shapes[0].data.poly.points[1].y == 20);
+    ASSERT(svg.shapes[1].data.poly.count == 2);
+    ASSERT(svg.shapes[1].data.poly.points[0].x == 1 && svg.shapes[1].data.poly.points[0].y == -2);
+    ASSERT(svg.shapes[1].data.poly.points[1].x == 0 && svg.shapes[1].data.poly.points[1].y == 3);
+    ASSERT(svg.shapes[2].data.poly.count == 0);
+}
+
 TEST(test_svg_parse_multiple_shapes) {
     const char *s =
         "<svg width=\"200\" height=\"200\">"
@@ -167,6 +179,7 @@ int main(void) {
     RUN(test_svg_parse_ellipse);
     RUN(test_svg_parse_line);
     RUN(test_svg_parse_polyline);
+    RUN(test_svg_invalid_points);
     RUN(test_svg_parse_path_basic);
     RUN(test_svg_parse_viewbox);
     RUN(test_svg_parse_multiple_shapes);
