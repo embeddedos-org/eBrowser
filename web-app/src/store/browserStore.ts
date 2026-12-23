@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import i18n from '@/i18n/config';
 
 export type TabStatus = 'loading' | 'complete' | 'error' | 'idle';
 export type SecurityLevel = 'secure' | 'warning' | 'danger' | 'local' | 'extension';
@@ -151,7 +152,7 @@ export interface PinnedSite {
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
-  language: 'en',
+  language: i18n.resolvedLanguage ?? 'en',
   searchEngine: 'google',
   homepage: 'about:newtab',
   newTabPage: 'default',
