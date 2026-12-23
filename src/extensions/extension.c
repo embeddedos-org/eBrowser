@@ -327,15 +327,19 @@ void eb_ext_storage_clear(eb_extension_t *e) {
 int eb_ext_connect(eb_ext_manager_t *m, const char *from, const char *to, const char *name) {
     if (!m || !from || !to) return -1;
     eb_extension_t *dst = eb_ext_find(m, to);
-    if (!dst || dst->port_count >= EB_EXT_MAX_PORTS) return -1;
+    if (!dst) return -1;
+    int slot = 0;
+    while (slot < dst->port_count && dst->ports[slot].connected) slot++;
+    if (slot >= EB_EXT_MAX_PORTS) return -1;
     static int next_port = 1;
-    eb_ext_port_t *p = &dst->ports[dst->port_count];
+    eb_ext_port_t *p = &dst->ports[slot];
+    memset(p, 0, sizeof(*p));
     p->port_id = next_port++;
     strncpy(p->sender, from, EB_EXT_MAX_NAME-1);
     strncpy(p->receiver, to, EB_EXT_MAX_NAME-1);
     if (name) strncpy(p->name, name, 63);
     p->connected = true;
-    dst->port_count++;
+    if (slot == dst->port_count) dst->port_count++;
     return p->port_id;
 }
 
