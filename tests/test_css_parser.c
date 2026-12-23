@@ -11,6 +11,18 @@ static int s_pass = 0, s_fail = 0;
 
 // --- Color Parsing ---
 
+TEST(test_color_rgb_forms) {
+    static const struct { const char *text; int r, g, b, a; } cases[] = {
+        {"rgba(255, 0, 0, 0.5)", 255, 0, 0, 128}, {"rgb(100%, 0%, 50%)", 255, 0, 128, 255},
+        {"rgb(1 2 3 / 50%)", 1, 2, 3, 128}, {"RGB( 1 , 2 , 3 )", 1, 2, 3, 255}, {"rgba(300,-5,7,0)", 255, 0, 7, 0},
+        {"rgba(1,2)", 0, 0, 0, 255}, {"rgb(a,b,c)", 0, 0, 0, 255}, {"rgb(1,2,3", 0, 0, 0, 255}, {"rgb(1,2,3,4,5)", 0, 0, 0, 255},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_color_t c = eb_css_parse_color(cases[i].text);
+        ASSERT(c.r == cases[i].r && c.g == cases[i].g && c.b == cases[i].b && c.a == cases[i].a);
+    }
+}
+
 TEST(test_hex_6digit) {
     eb_color_t c = eb_css_parse_color("#ff0000");
     ASSERT(c.r == 255 && c.g == 0 && c.b == 0 && c.a == 255);
@@ -439,7 +451,7 @@ TEST(test_resolve_background_shorthand_color) {
 TEST(test_resolve_unknown_color_value_is_ignored) {
     const char *css =
         "div { background-color: yellow; border-color: blue; color: green; }"
-        ".x { background-color: rgba(0, 0, 0, 0.5); border-color: hsl(0, 100%, 50%); color: hsla(0, 100%, 50%, 0.5); }";
+        ".x { background-color: lab(50% 40 59); border-color: hsl(0, 100%, 50%); color: hsla(0, 100%, 50%, 0.5); }";
     eb_stylesheet_t ss;
     eb_css_init_stylesheet(&ss);
     eb_css_parse(&ss, css, strlen(css));
@@ -458,6 +470,7 @@ TEST(test_inline_unknown_color_value_is_ignored) {
 int main(void) {
     printf("=== CSS Parser Tests ===\n");
     RUN(test_hex_6digit);
+    RUN(test_color_rgb_forms);
     RUN(test_hex_3digit);
     RUN(test_named_colors);
     RUN(test_color_transparent);
