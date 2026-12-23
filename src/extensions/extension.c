@@ -412,6 +412,9 @@ void eb_ext_tick_alarms(eb_extension_t *e, double elapsed_min) {
 bool eb_ext_add_menu(eb_extension_t *e, const eb_context_menu_t *menu) {
     if (!e || !menu || e->menu_count >= EB_EXT_MAX_MENUS) return false;
     if (!(e->permissions & EB_PERM_CONTEXT_MENUS)) return false;
+    /* Entries without an ID, such as separators, may repeat. */
+    for (int i = 0; menu->id[0] && i < e->menu_count; i++)
+        if (strcmp(e->menus[i].id, menu->id) == 0) return false;
     e->menus[e->menu_count++] = *menu;
     return true;
 }

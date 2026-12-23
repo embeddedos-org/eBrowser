@@ -69,6 +69,22 @@ TEST(test_match_pattern_all_urls) {
     ASSERT(eb_ext_match_pattern("<all_urls>", "http://test.org") == true);
 }
 
+TEST(test_duplicate_menu_id) {
+    static eb_extension_t ext;
+    memset(&ext, 0, sizeof(ext));
+    ext.permissions = EB_PERM_CONTEXT_MENUS;
+    eb_context_menu_t menu = {0};
+    strcpy(menu.id, "copy");
+    ASSERT(eb_ext_add_menu(&ext, &menu) == true);
+    ASSERT(eb_ext_add_menu(&ext, &menu) == false);
+    ASSERT(ext.menu_count == 1);
+    strcpy(menu.id, "paste");
+    ASSERT(eb_ext_add_menu(&ext, &menu) == true);
+    menu.id[0] = '\0';
+    ASSERT(eb_ext_add_menu(&ext, &menu) == true);
+    ASSERT(eb_ext_add_menu(&ext, &menu) == true);
+}
+
 TEST(test_match_pattern_scheme_host) {
     ASSERT(eb_ext_match_pattern("https://*.example.com/*", "https://sub.example.com/page") == true);
     ASSERT(eb_ext_match_pattern("https://*.example.com/*", "https://example.com/page") == true);
@@ -214,6 +230,7 @@ int main(void) {
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);
+    RUN(test_duplicate_menu_id);
     RUN(test_alarms); RUN(test_alarms_no_permission);
     RUN(test_context_menus); RUN(test_messaging); RUN(test_find_extension);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
