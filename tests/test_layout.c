@@ -50,6 +50,37 @@ TEST(test_build_simple_paragraph) {
     eb_dom_destroy(dom);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_colspan;
+static eb_dom_node_t *lay_out_colspan(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_colspan, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_colspan, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_colspan, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_colspan(const char *tag, int nth) {
+    for (int i = 0; i < lay_colspan.box_count; i++) {
+        const eb_dom_node_t *n = lay_colspan.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_colspan.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_table_colspan) {
+    eb_dom_node_t *dom = lay_out_colspan("<table><tr><td colspan=\"2\">a</td><td>b</td></tr><tr><td>c</td><td>d</td><td colspan=\"0\">e</td></tr></table>");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *a = box_colspan("td", 0), *b = box_colspan("td", 1), *c = box_colspan("td", 2), *d = box_colspan("td", 3), *e = box_colspan("td", 4);
+    ASSERT(a && b && c && d && e);
+    ASSERT(b->x == e->x && b->width == e->width);
+    ASSERT(a->x == c->x && a->x + a->width == d->x + d->width);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_build_nested_divs) {
     const char *html = "<div><div><div><p>Deep</p></div></div></div>";
     eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
@@ -332,6 +363,7 @@ int main(void) {
     RUN(test_compute_padding);
     RUN(test_compute_fixed_width);
     RUN(test_compute_fixed_height);
+    RUN(test_table_colspan);
     RUN(test_compute_null);
     RUN(test_layout_blog_post);
     RUN(test_layout_with_css);
