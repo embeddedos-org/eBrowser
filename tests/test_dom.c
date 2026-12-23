@@ -220,6 +220,22 @@ TEST(test_find_by_tag_basic) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_set_attribute_rejects_what_does_not_fit) {
+    char big[EB_DOM_MAX_ATTR_LEN + 1];
+    memset(big, 'a', sizeof(big) - 1); big[sizeof(big) - 1] = '\0';
+    eb_dom_node_t *n = eb_dom_create_element("a");
+    ASSERT(n != NULL);
+    ASSERT(eb_dom_set_attribute(n, "href", "/x"));
+    ASSERT(!eb_dom_set_attribute(n, "href", big));
+    ASSERT(strcmp(eb_dom_get_attribute(n, "href"), "/x") == 0);
+    ASSERT(!eb_dom_set_attribute(n, big, "1"));
+    ASSERT(n->attr_count == 1);
+    big[EB_DOM_MAX_ATTR_LEN - 1] = '\0';
+    ASSERT(eb_dom_set_attribute(n, "href", big));
+    ASSERT(strcmp(eb_dom_get_attribute(n, "href"), big) == 0);
+    eb_dom_destroy(n);
+}
+
 TEST(test_find_by_tag_not_found) {
     eb_dom_node_t *doc = eb_dom_create_document();
     eb_dom_node_t *div = eb_dom_create_element("div");
@@ -363,6 +379,7 @@ int main(void) {
     RUN(test_find_by_tag_basic);
     RUN(test_find_by_tag_not_found);
     RUN(test_find_by_tag_null);
+    RUN(test_set_attribute_rejects_what_does_not_fit);
     RUN(test_find_by_id_basic);
     RUN(test_find_by_id_deep);
     RUN(test_find_by_id_not_found);
