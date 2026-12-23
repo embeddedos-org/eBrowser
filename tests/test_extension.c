@@ -30,6 +30,31 @@ TEST(test_parse_permission) {
     ASSERT(eb_ext_parse_permission(NULL) == 0);
 }
 
+TEST(test_manifest_id_non_ascii_name) {
+    static eb_extension_t a, b;
+    const char *ja = "{\"name\": \"\xE5\xBA\x83\xE5\x91\x8A\"}";
+    const char *jb = "{\"name\": \"\xE7\xBF\xBB\xE8\xA8\xB3\"}";
+    ASSERT(eb_ext_parse_manifest(&a, ja, strlen(ja)) == true);
+    ASSERT(eb_ext_parse_manifest(&b, jb, strlen(jb)) == true);
+    ASSERT(a.id[0] != '\0');
+    ASSERT(b.id[0] != '\0');
+    ASSERT(strcmp(a.id, b.id) != 0);
+}
+
+TEST(test_manifest_id_partly_non_ascii) {
+    static eb_extension_t a, b;
+    const char *ja = "{\"name\": \"\xE5\xBA\x83 Pro\"}";
+    const char *jb = "{\"name\": \"\xE5\xA4\xA9 Pro\"}";
+    ASSERT(eb_ext_parse_manifest(&a, ja, strlen(ja)) == true);
+    ASSERT(eb_ext_parse_manifest(&b, jb, strlen(jb)) == true);
+    ASSERT(strcmp(a.id, b.id) != 0);
+    ASSERT(strncmp(a.id, "pro_", 4) == 0);
+    static char big[400];
+    snprintf(big, sizeof(big), "{\"name\": \"\xC3\xA9%0200d\"}", 1);
+    ASSERT(eb_ext_parse_manifest(&a, big, strlen(big)) == true);
+    ASSERT(strlen(a.id) < sizeof(a.id));
+}
+
 TEST(test_parse_manifest_basic) {
     static eb_extension_t ext;
     const char *json = "{"
@@ -210,6 +235,8 @@ int main(void) {
     RUN(test_mgr_init); RUN(test_parse_permission);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
+    RUN(test_manifest_id_non_ascii_name);
+    RUN(test_manifest_id_partly_non_ascii);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
