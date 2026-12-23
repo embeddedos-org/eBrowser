@@ -89,7 +89,7 @@ static eb_color_t background_shorthand_color(const char *value) {
     return none;
 }
 
-int eb_css_parse_length(const char *str) { if (!str) return 0; while (isspace((unsigned char)*str)) str++; return atoi(str); }
+int eb_css_parse_length(const char *str) { if (!str) return 0; long v = strtol(str, NULL, 10); /* limited, so that the layout can add lengths up */ return v > 100000 ? 100000 : v < -100000 ? -100000 : (int)v; }
 
 int eb_css_compute_specificity(const char *selector) {
     if (!selector) return 0;
