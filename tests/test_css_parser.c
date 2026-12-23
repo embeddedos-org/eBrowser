@@ -386,6 +386,15 @@ TEST(test_resolve_text_decoration) {
     ASSERT(s2.text_decoration == EB_TEXT_DECORATION_UNDERLINE);
 }
 
+TEST(test_default_style_of_text_elements) {
+    static const char *const italic[] = {"cite","dfn","var","address","em"};
+    for (size_t i = 0; i < sizeof(italic) / sizeof(italic[0]); i++)
+        ASSERT(eb_css_default_style(italic[i]).font_style == EB_FONT_STYLE_ITALIC);
+    ASSERT(eb_css_default_style("address").display == EB_DISPLAY_BLOCK);
+    ASSERT(eb_css_default_style("ins").text_decoration == EB_TEXT_DECORATION_UNDERLINE);
+    ASSERT(eb_css_default_style("strike").text_decoration == EB_TEXT_DECORATION_LINE_THROUGH);
+}
+
 TEST(test_resolve_font_weight_numeric) {
     const char *css = ".bold { font-weight: 700; } .normal { font-weight: 400; }";
     eb_stylesheet_t ss;
@@ -500,6 +509,7 @@ int main(void) {
     RUN(test_resolve_unmatched_selector);
     RUN(test_resolve_no_stylesheet);
     RUN(test_resolve_text_decoration);
+    RUN(test_default_style_of_text_elements);
     RUN(test_resolve_font_weight_numeric);
     RUN(test_resolve_border);
     RUN(test_resolve_background_none_is_transparent);
