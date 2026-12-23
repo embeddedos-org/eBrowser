@@ -263,6 +263,25 @@ TEST(test_resolve_id_selector) {
     ASSERT(s.background_color.r == 0x33);
 }
 
+TEST(test_font_size_em_and_percent) {
+    const char *css = "p { font-size: 1.5em; } small { font-size: 80%; } h1 { font-size: 2em; } b { font-size: 12px; font-size: 2em; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).font_size == 24);
+    ASSERT(eb_css_resolve_style(&ss, "small", NULL, NULL).font_size == 13);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).font_size == 32);
+    eb_computed_style_t parent = eb_css_default_style("div");
+    parent.font_size = 20;
+    ASSERT(eb_css_resolve_style_inherited(&ss, "p", NULL, NULL, &parent).font_size == 30);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "b", NULL, NULL, &parent).font_size == 40);
+    eb_computed_style_t s = eb_css_default_style("span");
+    eb_css_apply_inline_style(&s, "font-size: 1.25em");
+    ASSERT(s.font_size == 20);
+    eb_css_apply_inline_style(&s, "font-size: 14px");
+    ASSERT(s.font_size == 14);
+}
+
 TEST(test_resolve_class_selector) {
     const char *css = ".active { color: green; }";
     eb_stylesheet_t ss;
@@ -490,6 +509,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_font_size_em_and_percent);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);
