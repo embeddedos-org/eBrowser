@@ -98,7 +98,7 @@ export default function BookmarksPage() {
       ) : bookmarks.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           <Star size={40} className="mx-auto mb-3 opacity-30" />
-          <p>{t('bookmarks.noBookmarks')}</p>
+          <p>{query ? t('common.noResults') : t('bookmarks.noBookmarks')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-2">

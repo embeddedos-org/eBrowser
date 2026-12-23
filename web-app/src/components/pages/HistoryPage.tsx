@@ -94,7 +94,7 @@ export default function HistoryPage() {
       ) : history.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           <Clock size={40} className="mx-auto mb-3 opacity-30" />
-          <p>{t('history.noHistory')}</p>
+          <p>{query ? t('common.noResults') : t('history.noHistory')}</p>
         </div>
       ) : (
         <div className="space-y-6">
