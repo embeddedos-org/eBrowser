@@ -110,6 +110,15 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
             if (isalnum((unsigned char)c)) ext->id[j++] = tolower((unsigned char)c);
             else if (c == ' ' && j > 0 && ext->id[j-1] != '_') ext->id[j++] = '_';
         }
+        bool dropped = false;
+        for (const char *c = ext->name; *c; c++) if ((unsigned char)*c >= 0x80) dropped = true;
+        if (dropped || j == 0) {
+            uint32_t h = 2166136261u;       /* FNV-1a */
+            for (const char *c = ext->name; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+            if (j == 0) { memcpy(ext->id, "ext", 3); j = 3; }
+            if (j > sizeof(ext->id) - 10) j = sizeof(ext->id) - 10;
+            snprintf(ext->id + j, sizeof(ext->id) - j, "_%08x", (unsigned)h);
+        }
     }
 
     /* permissions */
