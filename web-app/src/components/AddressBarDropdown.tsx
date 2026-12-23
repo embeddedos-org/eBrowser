@@ -22,9 +22,11 @@ interface Props {
 export default function AddressBarDropdown({ query, onSelect }: Props) {
   const { getSearchUrl } = useBrowserStore();
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  // The text that the suggestions were made for; it can be older than query
+  const [suggestionsQuery, setSuggestionsQuery] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const fetchSuggestions = useCallback(async (q: string) => {
+  const fetchSuggestions = useCallback(async (q: string, isCurrent: () => boolean) => {
     const results: Suggestion[] = [];
 
     if (!q.trim()) {
@@ -81,13 +83,19 @@ export default function AddressBarDropdown({ query, onSelect }: Props) {
       }
     }
 
+    if (!isCurrent()) return;
     setSuggestions(results.slice(0, 8));
+    setSuggestionsQuery(q);
     setSelectedIndex(0);
   }, [getSearchUrl]);
 
   useEffect(() => {
-    const timer = setTimeout(() => fetchSuggestions(query), 100);
-    return () => clearTimeout(timer);
+    let current = true;
+    const timer = setTimeout(() => fetchSuggestions(query, () => current), 100);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [query, fetchSuggestions]);
 
   useEffect(() => {
@@ -99,7 +107,7 @@ export default function AddressBarDropdown({ query, onSelect }: Props) {
         e.preventDefault();
         setSelectedIndex(i => Math.max(i - 1, 0));
       } else if (e.key === 'Enter') {
-        if (suggestions[selectedIndex]) {
+        if (suggestionsQuery === query && suggestions[selectedIndex]) {
           e.preventDefault();
           onSelect(suggestions[selectedIndex].url);
         }
@@ -109,7 +117,7 @@ export default function AddressBarDropdown({ query, onSelect }: Props) {
     // bar's own Enter handler runs; that handler skips an Enter handled here.
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [suggestions, selectedIndex, onSelect]);
+  }, [suggestions, suggestionsQuery, query, selectedIndex, onSelect]);
 
   if (suggestions.length === 0) return null;
 
