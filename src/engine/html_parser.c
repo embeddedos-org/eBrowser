@@ -82,18 +82,20 @@ static void parse_attr_value(eb_tokenizer_t *tok, char *out, size_t max) {
     size_t i = 0;
     if (quote == '"' || quote == '\'') {
         advance(tok);
-        while (tok->pos < tok->len && i < max - 1) {
+        /* Read to the closing quote even when out is full. */
+        while (tok->pos < tok->len) {
             char c = advance(tok);
             if (c == quote) break;
-            out[i++] = c;
+            if (i < max - 1) out[i++] = c;
         }
     } else {
         /* An unquoted value ends at whitespace or '>' (the HTML "attribute
          * value (unquoted) state"); '/' is part of it: href=/docs. */
-        while (tok->pos < tok->len && i < max - 1) {
+        while (tok->pos < tok->len) {
             char c = peek(tok);
             if (isspace((unsigned char)c) || c == '>') break;
-            out[i++] = advance(tok);
+            advance(tok);
+            if (i < max - 1) out[i++] = c;
         }
     }
     out[i] = '\0';

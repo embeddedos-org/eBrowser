@@ -420,6 +420,24 @@ TEST(test_tokenizer_lt_not_followed_by_tag_name_is_text) {
     }
 }
 
+TEST(test_long_attribute_value_is_read_to_its_end) {
+    static const char *const quotes[] = { "\"", "'", "" };
+    for (int q = 0; q < 3; q++) {
+        char fill[400], html[600];
+        memset(fill, 'a', 399); fill[399] = '\0';
+        snprintf(html, sizeof(html), "<a href=%s%s%s%s class=c>t</a>", quotes[q], fill, q < 2 ? " id=x > y" : "", quotes[q]);
+        eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+        ASSERT(doc != NULL);
+        eb_dom_node_t *a = eb_dom_find_by_tag(doc, "a");
+        ASSERT(a != NULL);
+        ASSERT(a->attr_count == 2);
+        ASSERT(strlen(eb_dom_get_attribute(a, "href")) == EB_DOM_MAX_ATTR_LEN - 1);
+        ASSERT(eb_dom_get_attribute(a, "class") && strcmp(eb_dom_get_attribute(a, "class"), "c") == 0);
+        ASSERT(a->child_count == 1 && strcmp(a->children[0]->text, "t") == 0);
+        eb_dom_destroy(doc);
+    }
+}
+
 TEST(test_tokenizer_lt_text_then_tag) {
     const char *html = "a < b<i>c</i>";
     eb_tokenizer_t tok;
@@ -478,6 +496,7 @@ int main(void) {
     RUN(test_parse_null);
     RUN(test_parse_minimal_html);
     RUN(test_parse_full_html5_page);
+    RUN(test_long_attribute_value_is_read_to_its_end);
     RUN(test_parse_nested_divs);
     RUN(test_parse_void_elements_in_context);
     RUN(test_parse_list);
