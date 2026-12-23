@@ -436,6 +436,18 @@ TEST(test_resolve_background_shorthand_color) {
     ASSERT(s.background_color.r == 0 && s.background_color.g == 0 && s.background_color.b == 128);
 }
 
+TEST(test_list_style_with_position) {
+    static const struct { const char *css; eb_list_style_t type; } cases[] = {
+        {"list-style: none inside", EB_LIST_STYLE_NONE}, {"list-style: none outside none", EB_LIST_STYLE_NONE}, {"list-style: inside SQUARE", EB_LIST_STYLE_SQUARE},
+        {"list-style: circle none", EB_LIST_STYLE_CIRCLE}, {"list-style-type: decimal", EB_LIST_STYLE_DECIMAL}, {"list-style: inside", EB_LIST_STYLE_DISC},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style("ul");
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.list_style == cases[i].type);
+    }
+}
+
 TEST(test_resolve_unknown_color_value_is_ignored) {
     const char *css =
         "div { background-color: yellow; border-color: blue; color: green; }"
@@ -504,6 +516,7 @@ int main(void) {
     RUN(test_resolve_border);
     RUN(test_resolve_background_none_is_transparent);
     RUN(test_resolve_background_shorthand_color);
+    RUN(test_list_style_with_position);
     RUN(test_resolve_unknown_color_value_is_ignored);
     RUN(test_inline_unknown_color_value_is_ignored);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
