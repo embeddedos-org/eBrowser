@@ -92,6 +92,7 @@ export default function AddressBarDropdown({ query, onSelect }: Props) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedIndex(i => Math.min(i + 1, suggestions.length - 1));
