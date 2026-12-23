@@ -35,6 +35,18 @@ TEST(test_hex_3digit) {
     ASSERT(c.r == 255 && c.g == 255 && c.b == 255);
 }
 
+TEST(test_all_basic_color_names) {
+    static const struct { const char *name; int r, g, b; } cases[] = {
+        {"olive", 128, 128, 0}, {"fuchsia", 255, 0, 255}, {"cyan", 0, 255, 255}, {"Pink", 255, 192, 203}, {"brown", 165, 42, 42},
+        {"gold", 255, 215, 0}, {"rebeccapurple", 102, 51, 153}, {"lightgoldenrodyellow", 250, 250, 210}, {"red", 255, 0, 0},
+        {"yellowgreen", 154, 205, 50}, {"nosuchcolor", 0, 0, 0},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_color_t c = eb_css_parse_color(cases[i].name);
+        ASSERT(c.r == cases[i].r && c.g == cases[i].g && c.b == cases[i].b && c.a == 255);
+    }
+}
+
 TEST(test_named_colors) {
     struct { const char *name; uint8_t r, g, b; } cases[] = {
         {"red", 255, 0, 0}, {"green", 0, 128, 0}, {"blue", 0, 0, 255},
@@ -460,6 +472,7 @@ int main(void) {
     RUN(test_hex_6digit);
     RUN(test_hex_3digit);
     RUN(test_named_colors);
+    RUN(test_all_basic_color_names);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
     RUN(test_color_null);
