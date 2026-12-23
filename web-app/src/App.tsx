@@ -12,7 +12,7 @@ import { useGPS } from '@/hooks/useGPS';
 
 export default function App() {
   const { i18n } = useTranslation();
-  const { settings, showCommandPalette } = useBrowserStore();
+  const { settings, showCommandPalette, navigateTo, getActiveTab } = useBrowserStore();
 
   // Apply theme
   useTheme();
@@ -47,6 +47,14 @@ export default function App() {
     };
     document.documentElement.style.fontSize = fontSizeMap[settings.fontSize] || '14px';
   }, [settings.fontSize]);
+
+  // Shortcuts of the installed app (see the manifest in vite.config.ts)
+  useEffect(() => {
+    const page = new URLSearchParams(window.location.search).get('page');
+    if (page !== 'history' && page !== 'bookmarks') return;
+    window.history.replaceState(null, '', window.location.pathname);
+    navigateTo(`ebrowser://${page}`, getActiveTab()?.id);
+  }, [navigateTo, getActiveTab]);
 
   // Prevent default context menu (browser handles it)
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
