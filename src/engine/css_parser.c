@@ -148,6 +148,19 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+/* True if one of the space-separated words of value is word. */
+static bool has_word(const char *value, const char *word) {
+    size_t n = strlen(word);
+    while (*value) {
+        while (isspace((unsigned char)*value)) value++;
+        size_t len = 0;
+        while (value[len] && !isspace((unsigned char)value[len])) len++;
+        if (len == n && strncasecmp(value, word, n) == 0) return true;
+        value += len;
+    }
+    return false;
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -164,10 +177,10 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
         else if (strcasecmp(value,"justify")==0) s->text_align=EB_TEXT_ALIGN_JUSTIFY;
         else s->text_align=EB_TEXT_ALIGN_LEFT;
     }
-    else if (strcmp(name,"text-decoration")==0) {
-        if (strcasecmp(value,"underline")==0) s->text_decoration=EB_TEXT_DECORATION_UNDERLINE;
-        else if (strcasecmp(value,"line-through")==0) s->text_decoration=EB_TEXT_DECORATION_LINE_THROUGH;
-        else if (strcasecmp(value,"overline")==0) s->text_decoration=EB_TEXT_DECORATION_OVERLINE;
+    else if (strcmp(name,"text-decoration")==0||strcmp(name,"text-decoration-line")==0) {
+        if (has_word(value,"underline")) s->text_decoration=EB_TEXT_DECORATION_UNDERLINE;
+        else if (has_word(value,"line-through")) s->text_decoration=EB_TEXT_DECORATION_LINE_THROUGH;
+        else if (has_word(value,"overline")) s->text_decoration=EB_TEXT_DECORATION_OVERLINE;
         else s->text_decoration=EB_TEXT_DECORATION_NONE;
     }
     else if (strcmp(name,"text-transform")==0) {

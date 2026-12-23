@@ -263,6 +263,18 @@ TEST(test_resolve_id_selector) {
     ASSERT(s.background_color.r == 0x33);
 }
 
+TEST(test_text_decoration_with_style_and_color) {
+    static const struct { const char *css; eb_text_decoration_t line; } cases[] = {
+        {"text-decoration: underline dotted red", EB_TEXT_DECORATION_UNDERLINE}, {"text-decoration: 2px Line-Through", EB_TEXT_DECORATION_LINE_THROUGH},
+        {"text-decoration-line: overline", EB_TEXT_DECORATION_OVERLINE}, {"text-decoration: none", EB_TEXT_DECORATION_NONE},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_computed_style_t s = eb_css_default_style(i == 3 ? "a" : "p");
+        eb_css_apply_inline_style(&s, cases[i].css);
+        ASSERT(s.text_decoration == cases[i].line);
+    }
+}
+
 TEST(test_resolve_class_selector) {
     const char *css = ".active { color: green; }";
     eb_stylesheet_t ss;
@@ -490,6 +502,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_text_decoration_with_style_and_color);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);
