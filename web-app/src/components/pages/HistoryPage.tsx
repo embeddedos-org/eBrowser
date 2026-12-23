@@ -31,6 +31,8 @@ export default function HistoryPage() {
   const handleClearAll = async () => {
     if (confirm('Clear all browsing history?')) {
       await historyDB.clear();
+      // The closed tabs are a second record of visited pages
+      useBrowserStore.setState({ recentlyClosed: [] });
       setHistory([]);
     }
   };
