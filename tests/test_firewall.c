@@ -8,6 +8,12 @@ static int s_pass = 0, s_fail = 0;
 #define RUN(name) do { printf("  %s... ", #name); name(); printf("PASS\n"); s_pass++; } while(0)
 #define ASSERT(cond) do { if(!(cond)) { printf("FAIL: %s:%d: %s\n", __FILE__, __LINE__, #cond); s_fail++; return; } } while(0)
 
+TEST(test_cidr_invalid_octets) {
+    ASSERT(eb_fw_cidr_match("10.256.0.0/16", 0x0B000001u) == false);
+    ASSERT(eb_fw_cidr_match("0.0.0.256/24", 0x00000101u) == false);
+    ASSERT(eb_fw_cidr_match("255.255.255.255/32", 0xFFFFFFFFu) == true);
+}
+
 TEST(test_init) {
     static eb_firewall_t fw;
     eb_fw_init(&fw);
@@ -190,6 +196,7 @@ int main(void) {
     RUN(test_unblock_domain); RUN(test_unblock_nonexistent);
     RUN(test_wildcard_blocklist); RUN(test_wildcard_match_fn);
     RUN(test_cidr_match); RUN(test_force_https);
+    RUN(test_cidr_invalid_octets);
     RUN(test_block_nonstandard_port); RUN(test_blocked_domain_check);
     RUN(test_custom_rule); RUN(test_rate_limiting);
     RUN(test_disabled_firewall); RUN(test_stats); RUN(test_null_args);
