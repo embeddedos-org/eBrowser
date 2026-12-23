@@ -43,8 +43,20 @@ static const char *parse_string(const char *p, char *out, size_t max) {
         out[i++] = *p++;
     }
     out[i] = '\0';
+    /* Skip what did not fit, so that the caller continues behind the string. */
+    while (*p && *p != '"') { if (*p == '\\' && *(p+1)) p++; p++; }
     if (*p == '"') p++;
     return p;
+}
+
+/* Copies the next string of a JSON array and returns the position behind it,
+ * or NULL at the end of the array. Values that are not strings are skipped. */
+static const char *next_array_string(const char *p, char *out, size_t max) {
+    while (*p && *p != ']') {
+        if (*p == '"') return parse_string(p, out, max);
+        p++;
+    }
+    return NULL;
 }
 
 static const char *find_key(const char *json, const char *key) {
@@ -126,6 +138,21 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
                 p = skip_ws(p);
                 if (*p == ',') p++;
             }
+        }
+    }
+
+    /* Host patterns are in "host_permissions" in V3 and in "permissions" in V2. */
+    static const char *const host_keys[] = {"host_permissions", "permissions"};
+    for (size_t k = 0; k < sizeof(host_keys) / sizeof(host_keys[0]); k++) {
+        p = find_key(json, host_keys[k]);
+        if (!p || *p != '[') continue;
+        p++;
+        char host[EB_EXT_MAX_MATCH_LEN];
+        while (ext->host_perm_count < EB_EXT_MAX_MATCHES &&
+               (p = next_array_string(p, host, sizeof(host)))) {
+            if (strcmp(host, "<all_urls>") == 0) ext->permissions |= EB_PERM_ALL_URLS;
+            else if (strstr(host, "://"))
+                strcpy(ext->host_permissions[ext->host_perm_count++], host);
         }
     }
 
