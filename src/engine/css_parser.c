@@ -148,14 +148,24 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
-static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
+/* A font-size in pixels. em and % are relative to the font size of the parent. */
+static int font_size_px(const char *value, int parent_px) {
+    char *unit;
+    double v = strtod(value, &unit);
+    if (unit != value && *unit == '%') v = v * parent_px / 100;
+    else if (unit != value && strncasecmp(unit, "em", 2) == 0 && !isalnum((unsigned char)unit[2])) v = v * parent_px;
+    else return eb_css_parse_length(value);
+    return v > 0 && v < 10000 ? (int)(v + 0.5) : 0;
+}
+
+static void apply_property(eb_computed_style_t *s, const char *name, const char *value, int parent_font_size) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
      * leaves the property as it was, as CSS ignores an invalid declaration. */
     if (strcmp(name,"color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->color=c; }
     else if (strcmp(name,"background-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->background_color=c; }
     else if (strcmp(name,"background")==0) s->background_color=background_shorthand_color(value);
-    else if (strcmp(name,"font-size")==0) s->font_size=eb_css_parse_length(value);
+    else if (strcmp(name,"font-size")==0) s->font_size=font_size_px(value,parent_font_size);
     else if (strcmp(name,"font-weight")==0) s->font_weight=(strcasecmp(value,"bold")==0||atoi(value)>=700)?EB_FONT_WEIGHT_BOLD:EB_FONT_WEIGHT_NORMAL;
     else if (strcmp(name,"font-style")==0) s->font_style=(strcasecmp(value,"italic")==0)?EB_FONT_STYLE_ITALIC:EB_FONT_STYLE_NORMAL;
     else if (strcmp(name,"text-align")==0) {
@@ -296,18 +306,22 @@ static bool selector_matches(const char *selector, const char *tag, const char *
 typedef struct { int specificity; int rule_index; } eb_rule_match_t;
 static int compare_matches(const void *a, const void *b) { const eb_rule_match_t *ma=(const eb_rule_match_t *)a; const eb_rule_match_t *mb=(const eb_rule_match_t *)b; if (ma->specificity!=mb->specificity) return ma->specificity-mb->specificity; return ma->rule_index-mb->rule_index; }
 
-eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+static eb_computed_style_t resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, int parent_font_size) {
     eb_computed_style_t s = eb_css_default_style(tag);
     if (!ss) return s;
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
     for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
     qsort(matches,(size_t)match_count,sizeof(eb_rule_match_t),compare_matches);
-    for (int m=0; m<match_count; m++) { const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index]; for (int j=0; j<rule->prop_count; j++) apply_property(&s,rule->properties[j].name,rule->properties[j].value); }
+    for (int m=0; m<match_count; m++) { const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index]; for (int j=0; j<rule->prop_count; j++) apply_property(&s,rule->properties[j].name,rule->properties[j].value,parent_font_size); }
     return s;
 }
 
+eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+    return resolve_style(ss, tag, id, class_name, eb_css_default_style(NULL).font_size);
+}
+
 eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, const eb_computed_style_t *parent_style) {
-    eb_computed_style_t s = eb_css_resolve_style(ss, tag, id, class_name);
+    eb_computed_style_t s = resolve_style(ss, tag, id, class_name, parent_style ? parent_style->font_size : eb_css_default_style(NULL).font_size);
     if (parent_style) {
         eb_computed_style_t def = eb_css_default_style(tag);
         if (s.color.r==def.color.r&&s.color.g==def.color.g&&s.color.b==def.color.b&&s.color.a==def.color.a) s.color=parent_style->color;
@@ -326,12 +340,13 @@ void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_cs
     if (!style||!inline_css) return;
     char buf[EB_CSS_MAX_VALUE*2]; strncpy(buf,inline_css,sizeof(buf)-1); buf[sizeof(buf)-1]='\0';
     char *p = buf;
+    int base_font_size = style->font_size;
     while (*p) {
         while (*p&&isspace((unsigned char)*p)) p++; if (!*p) break;
         char *ns=p; while (*p&&*p!=':') p++; if (!*p) break; *p='\0';
         char name[EB_CSS_MAX_VALUE]={0}; strncpy(name,ns,EB_CSS_MAX_VALUE-1); trim(name); p++;
         while (*p&&isspace((unsigned char)*p)) p++; char *vs=p; while (*p&&*p!=';') p++; if (*p) { *p='\0'; p++; }
         char value[EB_CSS_MAX_VALUE]={0}; strncpy(value,vs,EB_CSS_MAX_VALUE-1); trim(value);
-        if (name[0]&&value[0]) apply_property(style,name,value);
+        if (name[0]&&value[0]) apply_property(style,name,value,base_font_size);
     }
 }
