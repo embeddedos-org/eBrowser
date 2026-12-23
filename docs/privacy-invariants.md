@@ -68,6 +68,10 @@ non-decreasing (`EB_REF_FULL` < `EB_REF_ORIGIN_ONLY` <
 per-site policy; the next `eb_priv_set_mode()` call re-applies the
 mode's decided policy.
 
+Entering Normal also sets `cookie_policy`, `clear_on_exit`,
+`fpi_enabled` and `storage_partition` to their Normal values, so nothing
+of a stricter mode stays on.
+
 ## Engine-wide guarantees
 
 - **Tracking parameters** are stripped from URLs (`eb_priv_clean_url`;
