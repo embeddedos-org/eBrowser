@@ -475,7 +475,8 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       getSearchUrl: (query) => {
         const state = get();
         const engine = SEARCH_ENGINES[state.settings.searchEngine];
-        const url = state.settings.searchEngine === 'custom' ? (state.settings.customSearchUrl ?? engine.url) : engine.url;
+        const customUrl = state.settings.searchEngine === 'custom' ? state.settings.customSearchUrl?.trim() : undefined;
+        const url = customUrl || engine.url || SEARCH_ENGINES[DEFAULT_SETTINGS.searchEngine].url;
         if (url.includes('%s')) {
           return url.replace('%s', encodeURIComponent(query));
         }
