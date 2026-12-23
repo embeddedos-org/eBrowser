@@ -84,6 +84,41 @@ TEST(test_build_null_dom) {
     ASSERT(root == NULL);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_text_wrap;
+static eb_dom_node_t *lay_out_text_wrap(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_text_wrap, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_text_wrap, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_text_wrap, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_text_wrap(const char *tag, int nth) {
+    for (int i = 0; i < lay_text_wrap.box_count; i++) {
+        const eb_dom_node_t *n = lay_text_wrap.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_text_wrap.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_long_text_takes_several_lines) {
+    static char html[1200];
+    memset(html, 'x', 1000);
+    strcpy(html + 1000, "<p>next</p>");
+    eb_dom_node_t *dom = lay_out_text_wrap(html);
+    ASSERT(dom != NULL);
+    eb_layout_box_t *text = box_text_wrap("#text", 0), *next = box_text_wrap("p", 0);
+    ASSERT(text && next);
+    ASSERT(text->width == 800);
+    ASSERT(text->height == 10 * 20);   /* 8000 pixels of text */
+    ASSERT(next->y >= text->y + text->height);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_build_null_context) {
     const char *html = "<p>Test</p>";
     eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
@@ -322,6 +357,7 @@ int main(void) {
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
+    RUN(test_long_text_takes_several_lines);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
