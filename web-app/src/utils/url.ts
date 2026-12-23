@@ -264,7 +264,10 @@ export function getReadableFileSize(bytes: number): string {
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  const value = parseFloat((bytes / Math.pow(k, i)).toFixed(1));
+  // Rounding can reach the next unit: 1023.99 KB is 1 MB, not 1024 KB
+  if (value >= k && i < sizes.length - 1) return `1 ${sizes[i + 1]}`;
+  return `${value} ${sizes[i]}`;
 }
 
 export function formatURL(url: string): string {
