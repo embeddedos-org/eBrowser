@@ -148,6 +148,17 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+static void apply_font_size(eb_computed_style_t *s, const char *value) {
+    static const struct { const char *name; int px; } sizes[] = {
+        {"xx-small",9},{"x-small",10},{"small",13},{"medium",16},{"large",18},{"x-large",24},{"xx-large",32},{"xxx-large",48}
+    };
+    if (!isalpha((unsigned char)*value)) { s->font_size = eb_css_parse_length(value); return; }
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
+        if (strcasecmp(value, sizes[i].name) == 0) s->font_size = sizes[i].px;
+    if (strcasecmp(value, "larger") == 0) s->font_size = s->font_size * 6 / 5;
+    else if (strcasecmp(value, "smaller") == 0) s->font_size = s->font_size * 5 / 6;
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
@@ -155,7 +166,7 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     if (strcmp(name,"color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->color=c; }
     else if (strcmp(name,"background-color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->background_color=c; }
     else if (strcmp(name,"background")==0) s->background_color=background_shorthand_color(value);
-    else if (strcmp(name,"font-size")==0) s->font_size=eb_css_parse_length(value);
+    else if (strcmp(name,"font-size")==0) apply_font_size(s,value);
     else if (strcmp(name,"font-weight")==0) s->font_weight=(strcasecmp(value,"bold")==0||atoi(value)>=700)?EB_FONT_WEIGHT_BOLD:EB_FONT_WEIGHT_NORMAL;
     else if (strcmp(name,"font-style")==0) s->font_style=(strcasecmp(value,"italic")==0)?EB_FONT_STYLE_ITALIC:EB_FONT_STYLE_NORMAL;
     else if (strcmp(name,"text-align")==0) {
