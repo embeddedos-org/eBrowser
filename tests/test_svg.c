@@ -66,6 +66,18 @@ TEST(test_svg_parse_line) {
     ASSERT(svg.shapes[0].data.line.y2 == 100);
 }
 
+TEST(test_svg_style_attribute) {
+    const char *s = "<svg><circle r=\"5\" style=\"fill:#ff0000;stroke:none\"/>"
+                    "<rect width=\"5\" fill=\"red\" style=\"stroke-width : 3px; stroke: lime ;fill-opacity:1; fill: blue\"/><rect fill=\"red\" stroke-width=\"4\" style=\"x:1\"/></svg>";
+    eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 3);
+    ASSERT(svg.shapes[0].has_fill && svg.shapes[0].fill.r == 255 && !svg.shapes[0].has_stroke);
+    ASSERT(svg.shapes[1].fill.r == 0 && svg.shapes[1].fill.b == 255);
+    ASSERT(svg.shapes[1].has_stroke && svg.shapes[1].stroke.g == 255 && svg.shapes[1].stroke_width == 3);
+    ASSERT(svg.shapes[2].fill.r == 255 && svg.shapes[2].stroke_width == 4);
+}
+
 TEST(test_svg_parse_polyline) {
     const char *s = "<svg><polyline points=\"0,0 50,25 100,0\" fill=\"none\" stroke=\"red\"/></svg>";
     eb_svg_element_t svg;
@@ -163,6 +175,7 @@ int main(void) {
     printf("=== SVG Parser Tests ===\n");
     RUN(test_svg_parse_null);
     RUN(test_svg_parse_rect);
+    RUN(test_svg_style_attribute);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
     RUN(test_svg_parse_line);
