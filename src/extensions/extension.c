@@ -161,9 +161,8 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
     return true;
 }
 
-bool eb_ext_install(eb_ext_manager_t *m, const char *path) {
-    if (!m || !path || m->count >= EB_EXT_MAX_EXTENSIONS) return false;
-
+/* Reads and parses the manifest.json in path. */
+static bool load_manifest(eb_extension_t *ext, const char *path) {
     /* Read manifest.json from path */
     char mpath[EB_EXT_MAX_PATH];
     snprintf(mpath, sizeof(mpath), "%s/manifest.json", path);
@@ -181,10 +180,15 @@ bool eb_ext_install(eb_ext_manager_t *m, const char *path) {
     json[rd] = '\0';
     fclose(f);
 
-    eb_extension_t *ext = &m->extensions[m->count];
     bool ok = eb_ext_parse_manifest(ext, json, rd);
     free(json);
-    if (!ok) return false;
+    return ok;
+}
+
+bool eb_ext_install(eb_ext_manager_t *m, const char *path) {
+    if (!m || !path || m->count >= EB_EXT_MAX_EXTENSIONS) return false;
+    eb_extension_t *ext = &m->extensions[m->count];
+    if (!load_manifest(ext, path)) return false;
 
     strncpy(ext->install_path, path, EB_EXT_MAX_PATH-1);
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
@@ -216,10 +220,20 @@ bool eb_ext_disable(eb_ext_manager_t *m, const char *id) {
 
 bool eb_ext_reload(eb_ext_manager_t *m, const char *id) {
     eb_extension_t *e = eb_ext_find(m, id); if (!e) return false;
-    char path[EB_EXT_MAX_PATH];
-    strncpy(path, e->install_path, sizeof(path)-1);
-    eb_ext_uninstall(m, id);
-    return eb_ext_install(m, path);
+    /* Load next to the old version, so that a broken manifest changes nothing. */
+    eb_extension_t *fresh = (eb_extension_t *)malloc(sizeof(*fresh));
+    if (!fresh) return false;
+    bool ok = load_manifest(fresh, e->install_path);
+    if (ok) {
+        memcpy(fresh->install_path, e->install_path, sizeof(fresh->install_path));
+        memcpy(fresh->storage, e->storage, sizeof(fresh->storage));
+        fresh->storage_count = e->storage_count;
+        fresh->enabled = e->enabled;
+        fresh->install_time = e->install_time;
+        *e = *fresh;
+    }
+    free(fresh);
+    return ok;
 }
 
 /* --- URL pattern matching (WebExtensions match patterns) --- */

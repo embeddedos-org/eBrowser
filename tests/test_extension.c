@@ -58,6 +58,37 @@ TEST(test_parse_manifest_id_gen) {
     ASSERT(strstr(ext.id, "my") != NULL);
 }
 
+/* Writes manifest.json into the current directory, which the tests install as
+ * an extension folder. */
+static bool write_manifest(const char *json) {
+    FILE *f = fopen("manifest.json", "w");
+    if (!f) return false;
+    fputs(json, f);
+    return fclose(f) == 0;
+}
+
+TEST(test_reload_keeps_storage) {
+    static eb_ext_manager_t mgr;
+    eb_ext_mgr_init(&mgr, ".");
+    ASSERT(write_manifest("{\"name\": \"Rel\", \"permissions\": [\"storage\"]}"));
+    ASSERT(eb_ext_install(&mgr, ".") == true);
+    ASSERT(eb_ext_storage_set(eb_ext_find(&mgr, "rel"), "k", "v") == true);
+    ASSERT(eb_ext_disable(&mgr, "rel") == true);
+    ASSERT(write_manifest("{\"name\": \"Rel\", \"description\": \"new\"}"));
+    bool ok = eb_ext_reload(&mgr, "rel");
+    remove("manifest.json");
+    ASSERT(ok == true);
+    eb_extension_t *e = eb_ext_find(&mgr, "rel");
+    char val[8] = {0};
+    ASSERT(e != NULL);
+    ASSERT(strcmp(e->description, "new") == 0);
+    ASSERT(eb_ext_storage_get(e, "k", val, sizeof(val)) == true);
+    ASSERT(strcmp(val, "v") == 0);
+    ASSERT(e->enabled == false);
+    ASSERT(eb_ext_reload(&mgr, "rel") == false);     /* the manifest is gone */
+    ASSERT(eb_ext_find(&mgr, "rel") != NULL);
+}
+
 TEST(test_parse_manifest_null) {
     ASSERT(eb_ext_parse_manifest(NULL, "{}", 2) == false);
     static eb_extension_t ext;
@@ -212,6 +243,7 @@ int main(void) {
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
+    RUN(test_reload_keeps_storage);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);
     RUN(test_alarms); RUN(test_alarms_no_permission);
