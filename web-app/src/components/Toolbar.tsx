@@ -98,6 +98,18 @@ export default function Toolbar() {
     }
   };
 
+  // Ctrl+D does the same as the star
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        if (!e.repeat) handleBookmark();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  });
+
   const securityLevel = activeTab ? getSecurityLevel(activeTab.url) : 'local';
 
   const SecurityIcon = () => {
