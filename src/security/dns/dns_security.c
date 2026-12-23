@@ -45,9 +45,12 @@ bool eb_dns_cache_lookup(eb_dns_security_t *d, const char *name,
 
 void eb_dns_cache_insert(eb_dns_security_t *d, const eb_dns_record_t *r) {
     if (!d || !r || !d->cache_enabled) return;
-    /* Evict oldest if full */
-    int idx = d->cache_count;
-    if (idx >= EB_DNS_MAX_CACHE) {
+    /* Replace an older record of the same name, or evict the oldest if full */
+    int idx = 0;
+    while (idx < d->cache_count && strcasecmp(d->cache[idx].name, r->name) != 0) idx++;
+    if (idx < d->cache_count) {
+        /* overwritten below */
+    } else if (idx >= EB_DNS_MAX_CACHE) {
         uint64_t oldest = ~0ULL; idx = 0;
         for (int i = 0; i < EB_DNS_MAX_CACHE; i++)
             if (d->cache[i].cached_at < oldest) { oldest = d->cache[i].cached_at; idx = i; }
