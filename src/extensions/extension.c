@@ -47,15 +47,43 @@ static const char *parse_string(const char *p, char *out, size_t max) {
     return p;
 }
 
+/* Manifests of Chrome extensions can have comments. Returns the end of the one
+ * that starts at p, or p. */
+static const char *skip_comment(const char *p) {
+    if (p[0] != '/') return p;
+    if (p[1] == '/') return p + strcspn(p, "\n");
+    if (p[1] != '*') return p;
+    const char *end = strstr(p + 2, "*/");
+    return end ? end + 2 : p + strlen(p);
+}
+
 static const char *find_key(const char *json, const char *key) {
-    char search[256];
-    snprintf(search, sizeof(search), "\"%s\"", key);
-    const char *p = strstr(json, search);
-    if (!p) return NULL;
-    p += strlen(search);
+    const char *p = json;
+    if (strncmp(p, "\xEF\xBB\xBF", 3) == 0) p += 3;      /* byte order mark */
     p = skip_ws(p);
-    if (*p == ':') p++;
-    return skip_ws(p);
+    for (const char *q; (q = skip_comment(p)) != p; ) p = skip_ws(q);
+    if (*p != '{') return NULL;
+    size_t klen = strlen(key);
+    int depth = 0;
+    while (*p) {
+        if (*p == '"') {
+            const char *s = ++p;
+            while (*p && *p != '"') { if (*p == '\\' && *(p+1)) p++; p++; }
+            if (!*p) return NULL;
+            size_t len = (size_t)(p - s);
+            p = skip_ws(p + 1);
+            /* Only a key is followed by a colon. */
+            if (depth == 1 && *p == ':' && len == klen && strncmp(s, key, klen) == 0)
+                return skip_ws(p + 1);
+            continue;
+        }
+        const char *after = skip_comment(p);
+        if (after != p) { p = after; continue; }
+        if (*p == '{' || *p == '[') depth++;
+        else if ((*p == '}' || *p == ']') && --depth == 0) return NULL;
+        p++;
+    }
+    return NULL;
 }
 
 uint32_t eb_ext_parse_permission(const char *name) {

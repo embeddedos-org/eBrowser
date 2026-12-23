@@ -8,6 +8,28 @@ static int s_pass = 0, s_fail = 0;
 #define RUN(name) do { printf("  %s... ", #name); name(); printf("PASS\n"); s_pass++; } while(0)
 #define ASSERT(cond) do { if(!(cond)) { printf("FAIL: %s:%d: %s\n", __FILE__, __LINE__, #cond); s_fail++; return; } } while(0)
 
+TEST(test_manifest_nested_keys) {
+    static eb_extension_t ext;
+    const char *json = "{\"author\": {\"name\": \"Jane\"}, \"permissions\": [\"name\", \"tabs\"], \"name\": \"My Ext\", \"action\": {}, \"side\": {\"default_popup\": \"x.html\"}, \"background\": {\"service_worker\": \"bg.js\"}}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "My Ext") == 0);
+    ASSERT(ext.browser_action.enabled == true);
+    ASSERT(ext.browser_action.popup_path[0] == '\0');
+    ASSERT(strcmp(ext.background_script, "bg.js") == 0);
+    ASSERT(ext.permissions == EB_PERM_TABS);
+}
+
+TEST(test_manifest_bom_and_comments) {
+    static eb_extension_t ext;
+    const char *json = "\xEF\xBB\xBF// made by \"tool\"\n{\n // the \"name\n \"name\": \"X\", // }\n \"description\": \"D\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "X") == 0);
+    ASSERT(strcmp(ext.description, "D") == 0);
+    json = "/* a \"x\" } */ {/* the \"new { name */ \"name\": \"Y\", /* open";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "Y") == 0);
+}
+
 TEST(test_mgr_init) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp/extensions");
@@ -208,6 +230,8 @@ TEST(test_find_extension) {
 int main(void) {
     printf("=== Extension Tests ===\n");
     RUN(test_mgr_init); RUN(test_parse_permission);
+    RUN(test_manifest_nested_keys);
+    RUN(test_manifest_bom_and_comments);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
