@@ -163,6 +163,12 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
             compute_box(child, ix, iy, cw, &child_cursor);
             child_cursor = child->y + child->height + child->style.margin.bottom;
         } else {
+            if (child->node && strcmp(child->node->tag, "br") == 0) {
+                child->x = line_x; child->y = child_cursor; child->width = 0; child->height = child->style.font_size + 4;
+                child_cursor += line_height > child->height ? line_height : child->height;
+                line_x = ix; line_height = 0;
+                continue;
+            }
             int ew = child->style.font_size * 8;
             if (child->node && child->node->type == EB_NODE_TEXT) ew = (int)strlen(child->node->text) * (child->style.font_size / 2);
             if (line_x + ew > ix + cw && line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
