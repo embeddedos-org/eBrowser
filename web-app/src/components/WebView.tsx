@@ -74,16 +74,6 @@ export default function WebView({ tab }: Props) {
     }
   }, [tab.status, internalPage]);
 
-  // Apply zoom
-  useEffect(() => {
-    if (iframeRef.current) {
-      iframeRef.current.style.transform = `scale(${tab.zoom / 100})`;
-      iframeRef.current.style.transformOrigin = 'top left';
-      iframeRef.current.style.width = `${100 * (100 / tab.zoom)}%`;
-      iframeRef.current.style.height = `${100 * (100 / tab.zoom)}%`;
-    }
-  }, [tab.zoom]);
-
   // Render internal pages
   if (internalPage) {
     return (
@@ -136,6 +126,12 @@ export default function WebView({ tab }: Props) {
         key={iframeKey}
         src={tab.url}
         className="w-full h-full border-0"
+        style={{
+          transform: `scale(${tab.zoom / 100})`,
+          transformOrigin: 'top left',
+          width: `${100 * (100 / tab.zoom)}%`,
+          height: `${100 * (100 / tab.zoom)}%`,
+        }}
         onLoad={handleIframeLoad}
         onError={handleIframeError}
         title={tab.title || tab.url}
