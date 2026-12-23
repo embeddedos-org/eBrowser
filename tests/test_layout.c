@@ -63,6 +63,37 @@ TEST(test_build_nested_divs) {
     eb_dom_destroy(dom);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_br;
+static eb_dom_node_t *lay_out_br(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_br, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_br, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_br, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_br(const char *tag, int nth) {
+    for (int i = 0; i < lay_br.box_count; i++) {
+        const eb_dom_node_t *n = lay_br.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_br.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_br_starts_a_new_line) {
+    eb_dom_node_t *dom = lay_out_br("one<br>two<br><br>four");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *one = box_br("#text", 0), *two = box_br("#text", 1), *four = box_br("#text", 2);
+    ASSERT(one && two && four);
+    ASSERT(two->x == one->x && two->y == one->y + 20);
+    ASSERT(four->x == one->x && four->y == two->y + 40);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_build_display_none_skipped) {
     const char *css = ".hidden { display: none; }";
     const char *html = "<div><div class=\"hidden\">Hidden</div><p>Visible</p></div>";
@@ -329,6 +360,7 @@ int main(void) {
     RUN(test_compute_block_width);
     RUN(test_compute_block_stacking);
     RUN(test_compute_margin_spacing);
+    RUN(test_br_starts_a_new_line);
     RUN(test_compute_padding);
     RUN(test_compute_fixed_width);
     RUN(test_compute_fixed_height);
