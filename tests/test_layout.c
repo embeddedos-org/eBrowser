@@ -165,6 +165,32 @@ TEST(test_compute_fixed_width) {
     eb_dom_destroy(dom);
 }
 
+TEST(test_text_box_has_no_block_style) {
+    const char *html = "<div>abc</div><p>def</p><div>x</div>";
+    const char *css = "p { color: red; padding: 5px; border-width: 2px; width: 300px; font-size: 20px }";
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    static eb_layout_context_t ctx;
+    eb_layout_init(&ctx, 800, 480);
+    eb_layout_box_t *root = eb_layout_build(&ctx, dom, &ss);
+    ASSERT(root != NULL && root->child_count == 3);
+    eb_layout_compute(&ctx, root);
+    eb_layout_box_t *div = root->children[0], *p = root->children[1], *last = root->children[2];
+    ASSERT(div->height == 20);
+    ASSERT(p->height == 24 + 10);
+    ASSERT(p->y == div->y + 20 + 16);
+    ASSERT(last->y == p->y + p->height + 16);
+    eb_layout_box_t *text = p->children[0];
+    ASSERT(text->style.display == EB_DISPLAY_INLINE);
+    ASSERT(text->x == p->x + 5 && text->y == p->y + 5);
+    ASSERT(text->width == 3 * 10 && text->height == 24);
+    ASSERT(text->style.border_width == 0 && text->style.margin.top == 0);
+    ASSERT(text->style.color.r == 255 && text->style.font_size == 20);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_compute_fixed_height) {
     const char *css = "div { height: 200px; }";
     const char *html = "<div>Fixed height</div>";
@@ -321,6 +347,7 @@ int main(void) {
     RUN(test_layout_init_800x480);
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
+    RUN(test_text_box_has_no_block_style);
     RUN(test_build_simple_paragraph);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);

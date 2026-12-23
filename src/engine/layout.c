@@ -33,7 +33,19 @@ static eb_layout_box_t *build_tree(eb_layout_context_t *ctx, eb_dom_node_t *node
         const char *inline_style = eb_dom_get_attribute(node, "style");
         if (inline_style) eb_css_apply_inline_style(&box->style, inline_style);
     } else {
-        box->style = parent_style ? *parent_style : eb_css_default_style(NULL);
+        /* Text is inline content. Of its parent it has only the properties that
+         * are inherited, not the box: display, margin, padding, border, size. */
+        box->style = eb_css_default_style(NULL);
+        if (parent_style) {
+            box->style.color = parent_style->color;
+            box->style.font_size = parent_style->font_size;
+            box->style.font_weight = parent_style->font_weight;
+            box->style.font_style = parent_style->font_style;
+            box->style.text_align = parent_style->text_align;
+            box->style.text_decoration = parent_style->text_decoration;
+            box->style.text_transform = parent_style->text_transform;
+            box->style.line_height = parent_style->line_height;
+        }
     }
     if (box->style.display == EB_DISPLAY_NONE) return NULL;
     for (int i = 0; i < node->child_count; i++) {
