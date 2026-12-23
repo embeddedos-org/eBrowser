@@ -14,6 +14,7 @@ static int parse_int(const char **p, const char *end) {
     skip_ws(p, end);
     int sign = 1;
     if (*p < end && **p == '-') { sign = -1; (*p)++; }
+    else if (*p < end && **p == '+') (*p)++;
     int val = 0;
     while (*p < end && isdigit((unsigned char)**p)) { val = val * 10 + (**p - '0'); (*p)++; }
     if (*p < end && **p == '.') { (*p)++; while (*p < end && isdigit((unsigned char)**p)) (*p)++; }
@@ -72,14 +73,21 @@ static eb_color_t get_color_attr(const char *ts, const char *te, const char *nam
     if (found) *found=false; return def;
 }
 
+static bool at_number(const char *p) {
+    if (*p == '-' || *p == '+') p++;
+    return isdigit((unsigned char)*p) || (*p == '.' && isdigit((unsigned char)p[1]));
+}
+
 static void parse_points(const char *pts, eb_svg_point_t *out, int *count, int max) {
     if (!pts||!out||!count) return;
     *count = 0;
     const char *p = pts, *end = pts + strlen(pts);
     while (p < end && *count < max) {
         skip_ws(&p, end); if (p >= end) break;
+        if (!at_number(p)) break;
         int x = parse_int(&p, end);
         while (p < end && (*p == ',' || isspace((unsigned char)*p))) p++;
+        if (!at_number(p)) break;
         int y = parse_int(&p, end);
         out[*count].x = x; out[*count].y = y; (*count)++;
         while (p < end && (*p == ',' || isspace((unsigned char)*p))) p++;
