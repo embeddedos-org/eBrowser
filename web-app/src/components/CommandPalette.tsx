@@ -16,6 +16,7 @@ interface CommandItem {
 export default function CommandPalette() {
   const store = useBrowserStore();
   const [query, setQuery] = useState('');
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -53,6 +54,21 @@ export default function CommandPalette() {
       )
     : ALL_COMMANDS;
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      store.toggleCommandPalette();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(i => Math.min(i + 1, filtered.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(i => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      filtered[selectedIndex]?.action();
+    }
+  };
+
   const grouped = filtered.reduce<Record<string, CommandItem[]>>((acc, item) => {
     if (!acc[item.category]) acc[item.category] = [];
     acc[item.category].push(item);
@@ -76,8 +92,8 @@ export default function CommandPalette() {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && store.toggleCommandPalette()}
+            onChange={(e) => { setQuery(e.target.value); setSelectedIndex(0); }}
+            onKeyDown={handleKeyDown}
             placeholder="Type a command or search..."
             className="flex-1 bg-transparent outline-none text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400"
           />
@@ -93,7 +109,10 @@ export default function CommandPalette() {
                 <button
                   key={item.id}
                   onClick={item.action}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left"
+                  ref={(el) => { if (el && item === filtered[selectedIndex]) el.scrollIntoView?.({ block: 'nearest' }); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left ${
+                    item === filtered[selectedIndex] ? 'bg-gray-100 dark:bg-gray-700' : ''
+                  }`}
                 >
                   <span className="text-gray-400 flex-shrink-0">{item.icon}</span>
                   <span className="flex-1 text-sm text-gray-900 dark:text-gray-100">{item.label}</span>
