@@ -91,6 +91,7 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
     /* Parse basic fields */
     const char *p;
     if ((p = find_key(json, "name"))) parse_string(p, ext->name, sizeof(ext->name));
+    if (!ext->name[0]) return false;
     if ((p = find_key(json, "description"))) parse_string(p, ext->description, sizeof(ext->description));
 
     /* manifest_version */
