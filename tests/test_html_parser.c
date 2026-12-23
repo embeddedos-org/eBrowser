@@ -244,6 +244,20 @@ TEST(test_parse_nested_divs) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_comment_longer_than_a_node) {
+    static char html[8000];
+    strcpy(html, "<!--");
+    memset(html + 4, 'x', 5000);
+    strcpy(html + 5004, "<p>old</p>--><h1>new</h1>");
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 2);
+    ASSERT(doc->children[0]->type == EB_NODE_COMMENT);
+    ASSERT(strcmp(doc->children[1]->tag, "h1") == 0);
+    ASSERT(eb_dom_find_by_tag(doc, "p") == NULL);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_void_elements_in_context) {
     const char *html =
         "<p>Line 1<br>Line 2<br>Line 3</p>"
@@ -486,6 +500,7 @@ int main(void) {
     RUN(test_parse_comments_preserved);
     RUN(test_parse_inline_styles);
     RUN(test_parse_data_attributes);
+    RUN(test_comment_longer_than_a_node);
     RUN(test_parse_unquoted_link);
     RUN(test_parse_whitespace_handling);
     RUN(test_parse_empty_tags);

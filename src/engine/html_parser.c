@@ -142,9 +142,10 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
             tok->pos += 3;
             token.type = EB_TOK_COMMENT;
             size_t ti = 0;
-            while (tok->pos < tok->len && ti < EB_DOM_MAX_TEXT_LEN - 1) {
+            while (tok->pos < tok->len) {
                 if (starts_with(tok, "-->")) { tok->pos += 3; break; }
-                token.text[ti++] = advance(tok);
+                char c = advance(tok);
+                if (ti < EB_DOM_MAX_TEXT_LEN - 1) token.text[ti++] = c;
             }
             token.text[ti] = '\0';
             return token;
