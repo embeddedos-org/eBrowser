@@ -124,6 +124,18 @@ TEST(test_referrer_none) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_cookie_exception) {
+    static eb_privacy_t p;
+    eb_priv_init(&p);
+    ASSERT(eb_priv_add_exception(&p, "login.com") == true);
+    ASSERT(eb_priv_should_allow_cookie(&p, "login.com", "shop.com", true) == true);
+    ASSERT(eb_priv_should_allow_cookie(&p, "ads.com", "shop.com", true) == false);
+    eb_priv_set_mode(&p, EB_PRIV_INCOGNITO);
+    ASSERT(eb_priv_should_allow_cookie(&p, "login.com", "shop.com", true) == false);
+    eb_priv_set_mode(&p, EB_PRIV_TOR_MODE);
+    ASSERT(eb_priv_should_allow_cookie(&p, "login.com", "login.com", false) == false);
+}
+
 TEST(test_referrer_origin_only) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -365,6 +377,7 @@ int main(void) {
     RUN(test_clean_url_all_tracking);
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
+    RUN(test_cookie_exception);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
