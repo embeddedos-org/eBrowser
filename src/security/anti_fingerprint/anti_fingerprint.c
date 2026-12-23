@@ -26,7 +26,16 @@ void eb_afp_init(eb_anti_fingerprint_t *a) {
 }
 
 void eb_afp_set_level(eb_anti_fingerprint_t *a, eb_afp_level_t lv) {
-    if (!a) return; a->level = lv;
+    if (!a) return;
+    /* Nothing of the previous level may remain, except a user agent that was
+     * chosen by eb_afp_randomize_ua(). The Tor-like level sets its own. */
+    char ua[sizeof(a->spoofed_ua)] = {0};
+    bool randomize = a->randomize_ua_per_session;
+    if (a->level != EB_AFP_TOR_LIKE) memcpy(ua, a->spoofed_ua, sizeof(ua));
+    memset(a, 0, sizeof(*a));
+    memcpy(a->spoofed_ua, ua, sizeof(ua));
+    a->randomize_ua_per_session = randomize;
+    a->level = lv;
     switch (lv) {
     case EB_AFP_OFF:
         a->canvas_noise = a->webgl_spoof_vendor = a->restrict_fonts = false;
@@ -57,6 +66,7 @@ void eb_afp_set_level(eb_anti_fingerprint_t *a, eb_afp_level_t lv) {
         a->audio_noise = true; a->audio_noise_level = 0.001f; break;
     case EB_AFP_TOR_LIKE:
         a->canvas_readback_block = true;
+        a->canvas_noise = true; a->canvas_noise_bits = 4;
         a->webgl_spoof_vendor = a->webgl_spoof_renderer = true;
         a->webgl_block_extensions = true;
         strcpy(a->webgl_vendor, "Mozilla"); strcpy(a->webgl_renderer, "Mozilla");
