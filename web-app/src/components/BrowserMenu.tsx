@@ -57,7 +57,9 @@ export default function BrowserMenu({ onClose }: Props) {
       items: [
         { icon: <Shield size={14} />, label: t('browser.privacy'), action: () => navigate('ebrowser://privacy') },
         { icon: <Zap size={14} />, label: t('browser.extensions'), action: () => navigate('ebrowser://extensions') },
-        { icon: <Code2 size={14} />, label: t('browser.devtools'), shortcut: 'F12', action: () => { store.toggleDevTools(); onClose(); } },
+        ...(store.settings.enableDevTools
+          ? [{ icon: <Code2 size={14} />, label: t('browser.devtools'), shortcut: 'F12', action: () => { store.toggleDevTools(); onClose(); } }]
+          : []),
         { icon: <Printer size={14} />, label: t('browser.print'), shortcut: 'Ctrl+P', action: () => { window.print(); onClose(); } },
         { icon: <Share2 size={14} />, label: t('browser.share'), action: () => { navigator.share?.({ url: activeTab?.url, title: activeTab?.title }); onClose(); } },
         { icon: <Settings size={14} />, label: t('browser.settings'), shortcut: 'Ctrl+,', action: () => navigate('ebrowser://settings') },
