@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RefreshCw, Home, AlertTriangle, WifiOff, ShieldX, Globe } from 'lucide-react';
 import { useBrowserStore, type Tab } from '@/store/browserStore';
 import { historyDB } from '@/utils/database';
-import { isInternalPage, getSecurityLevel, getDomain } from '@/utils/url';
+import { isInternalPage, getInternalPageName, getSecurityLevel, getDomain } from '@/utils/url';
 import NewTabPage from './pages/NewTabPage';
 import HistoryPage from './pages/HistoryPage';
 import BookmarksPage from './pages/BookmarksPage';
@@ -73,6 +73,18 @@ export default function WebView({ tab }: Props) {
       setError(null);
     }
   }, [tab.status, internalPage]);
+
+  // Internal pages have no iframe that reports when it is loaded
+  useEffect(() => {
+    if (tab.status === 'loading' && (tab.url === '' || isInternalPage(tab.url))) {
+      store.updateTab(tab.id, {
+        title: getInternalPageName(tab.url || 'about:newtab'),
+        favicon: undefined,
+        status: 'complete',
+        isLoading: false,
+      });
+    }
+  }, [tab.id, tab.url, tab.status, store]);
 
   // Apply zoom
   useEffect(() => {
