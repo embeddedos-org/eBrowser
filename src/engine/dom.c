@@ -215,6 +215,7 @@ bool eb_dom_class_list_contains(const eb_dom_node_t *node, const char *cls) {
 
 bool eb_dom_class_list_add(eb_dom_node_t *node, const char *cls) {
     if (!node || !cls) return false;
+    if (!*cls || strpbrk(cls, " \t\n\f\r")) return false; /* not one class name */
     if (eb_dom_class_list_contains(node, cls)) return true;
 
     const char *existing = eb_dom_get_attribute(node, "class");
