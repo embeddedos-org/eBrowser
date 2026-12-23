@@ -27,6 +27,36 @@ TEST(test_layout_init_320x240) {
     ASSERT(ctx.viewport_height == 240);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_hidden_attribute;
+static eb_dom_node_t *lay_out_hidden_attribute(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_hidden_attribute, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_hidden_attribute, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_hidden_attribute, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_hidden_attribute(const char *tag, int nth) {
+    for (int i = 0; i < lay_hidden_attribute.box_count; i++) {
+        const eb_dom_node_t *n = lay_hidden_attribute.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_hidden_attribute.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_hidden_attribute) {
+    eb_dom_node_t *dom = lay_out_hidden_attribute("<div hidden><b>a</b></div><p>b</p>");
+    ASSERT(dom != NULL);
+    ASSERT(box_hidden_attribute("div", 0) == NULL && box_hidden_attribute("b", 0) == NULL);
+    ASSERT(box_hidden_attribute("p", 0) != NULL);
+    ASSERT(box_hidden_attribute("#text", 0) && strcmp(box_hidden_attribute("#text", 0)->node->text, "b") == 0);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_layout_init_1920x1080) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 1920, 1080);
@@ -322,6 +352,7 @@ int main(void) {
     RUN(test_layout_init_320x240);
     RUN(test_layout_init_1920x1080);
     RUN(test_build_simple_paragraph);
+    RUN(test_hidden_attribute);
     RUN(test_build_nested_divs);
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
