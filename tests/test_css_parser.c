@@ -169,6 +169,19 @@ TEST(test_default_null_tag) {
 
 // --- Stylesheet Parsing ---
 
+TEST(test_alignment_keyword_end) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "justify-content: end; align-items: end; text-align: end");
+    ASSERT(s.justify_content == EB_JUSTIFY_FLEX_END);
+    ASSERT(s.align_items == EB_ALIGN_FLEX_END);
+    ASSERT(s.text_align == EB_TEXT_ALIGN_RIGHT);
+    eb_css_apply_inline_style(&s, "align-items: start");
+    ASSERT(s.align_items == EB_ALIGN_FLEX_START);
+    s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "justify-content: right");
+    ASSERT(s.justify_content == EB_JUSTIFY_FLEX_END);
+}
+
 TEST(test_stylesheet_init) {
     eb_stylesheet_t ss;
     eb_css_init_stylesheet(&ss);
@@ -480,6 +493,7 @@ int main(void) {
     RUN(test_default_paragraph_margins);
     RUN(test_default_null_tag);
     RUN(test_stylesheet_init);
+    RUN(test_alignment_keyword_end);
     RUN(test_parse_single_rule);
     RUN(test_parse_multiple_rules);
     RUN(test_parse_multiple_properties);
