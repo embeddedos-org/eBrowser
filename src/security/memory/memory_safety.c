@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <time.h>
 
+/* Space in front of a block. It keeps the block aligned like malloc() does; the
+ * canary is in its last bytes, directly before the block. */
+#define MEM_HEAD 16
+
 static uint64_t mem_now(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -37,14 +41,14 @@ void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
     if (ctx->total_alloc + size > ctx->limit) return NULL;
     if (ctx->alloc_count >= EB_MEM_MAX_ALLOCS) return NULL;
 
-    size_t total = sizeof(uint32_t) + size + sizeof(uint32_t);
+    size_t total = MEM_HEAD + size + sizeof(uint32_t);
     uint8_t *raw = (uint8_t *)malloc(total);
     if (!raw) return NULL;
     memset(raw, EB_MEM_UNINIT_FILL, total);
 
-    *(uint32_t *)raw = EB_MEM_CANARY;
-    *(uint32_t *)(raw + sizeof(uint32_t) + size) = EB_MEM_CANARY;
-    void *user = raw + sizeof(uint32_t);
+    *(uint32_t *)(raw + MEM_HEAD - sizeof(uint32_t)) = EB_MEM_CANARY;
+    *(uint32_t *)(raw + MEM_HEAD + size) = EB_MEM_CANARY;
+    void *user = raw + MEM_HEAD;
 
     eb_alloc_info_t *info = &ctx->allocs[ctx->alloc_count++];
     info->ptr = user; info->size = total; info->requested = size;
@@ -87,8 +91,8 @@ void eb_mem_free(eb_mem_safety_t *ctx, void *ptr,
         fprintf(stderr, "[MEM] DOUBLE-FREE at %s:%d\n", file, line);
         ctx->double_frees++; return;
     }
-    uint8_t *raw = (uint8_t *)ptr - sizeof(uint32_t);
-    if (*(uint32_t *)raw != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
+    uint8_t *raw = (uint8_t *)ptr - MEM_HEAD;
+    if (*(uint32_t *)((uint8_t *)ptr - sizeof(uint32_t)) != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
     if (*(uint32_t *)((uint8_t *)ptr + info->requested) != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] OVERFLOW at %s:%d\n", file, line); }
     if (ctx->zero_on_free) memset(ptr, 0, info->requested);
     memset(ptr, EB_MEM_FREED_FILL, info->requested);
@@ -98,7 +102,7 @@ void eb_mem_free(eb_mem_safety_t *ctx, void *ptr,
 
     if (ctx->quarantine_on && ctx->quar_count < EB_MEM_MAX_QUARANTINE) {
         eb_quarantine_entry_t *q = &ctx->quarantine[ctx->quar_head];
-        if (q->ptr) free((uint8_t *)q->ptr - sizeof(uint32_t));
+        if (q->ptr) free((uint8_t *)q->ptr - MEM_HEAD);
         q->ptr = ptr; q->size = info->size; q->freed_at = mem_now();
         ctx->quar_head = (ctx->quar_head + 1) % EB_MEM_MAX_QUARANTINE;
         if (ctx->quar_count < EB_MEM_MAX_QUARANTINE) ctx->quar_count++;
@@ -191,7 +195,7 @@ bool eb_mem_is_valid(const eb_mem_safety_t *ctx, const void *ptr) {
 void eb_mem_safety_destroy(eb_mem_safety_t *ctx) {
     if (!ctx) return;
     for (int i = 0; i < ctx->quar_count; i++)
-        if (ctx->quarantine[i].ptr) free((uint8_t *)ctx->quarantine[i].ptr - sizeof(uint32_t));
+        if (ctx->quarantine[i].ptr) free((uint8_t *)ctx->quarantine[i].ptr - MEM_HEAD);
     for (int i = 0; i < ctx->pool_count; i++) eb_mem_pool_destroy(&ctx->pools[i]);
     eb_mem_detect_leaks(ctx);
     memset(ctx, 0, sizeof(*ctx));

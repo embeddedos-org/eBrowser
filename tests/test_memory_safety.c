@@ -3,6 +3,7 @@
 #include "eBrowser/memory_safety.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
@@ -242,6 +243,24 @@ TEST(test_strdup) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_alloc_alignment) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    for (size_t size = 1; size < 40; size++) {
+        void *p = eb_safe_malloc(&ctx, size);
+        ASSERT(p != NULL);
+        ASSERT((uintptr_t)p % 8 == 0);
+        eb_safe_free(&ctx, p);
+    }
+    ASSERT(ctx.overflows == 0);
+    uint8_t *b = eb_safe_malloc(&ctx, 8);
+    b[-1] ^= 0xFF;              /* a write before the block is still noticed */
+    ASSERT(eb_mem_check_canaries(&ctx) == false);
+    b[-1] ^= 0xFF;
+    eb_safe_free(&ctx, b);
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_strdup_null) {
     eb_mem_safety_t ctx;
     eb_mem_safety_init(&ctx);
@@ -312,6 +331,7 @@ int main(void) {
     RUN(test_realloc_null_allocs);
     RUN(test_strdup); RUN(test_strdup_null);
     RUN(test_pool_basic); RUN(test_pool_exhaustion);
+    RUN(test_alloc_alignment);
     RUN(test_secure_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
