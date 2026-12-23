@@ -341,6 +341,16 @@ TEST(test_resolve_padding_shorthand) {
     ASSERT(s.padding.top == 15 && s.padding.right == 15 && s.padding.bottom == 15 && s.padding.left == 15);
 }
 
+TEST(test_default_style_of_all_block_elements) {
+    static const char *const tags[] = {"dl","dt","dd","center","legend","menu","dir","hgroup","search","listing","optgroup","option"};
+    for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); i++)
+        ASSERT(eb_css_default_style(tags[i]).display == EB_DISPLAY_BLOCK);
+    ASSERT(eb_css_default_style("dd").margin.left == 40);
+    ASSERT(eb_css_default_style("dl").margin.top == 16 && eb_css_default_style("dl").margin.bottom == 16);
+    ASSERT(eb_css_default_style("center").text_align == EB_TEXT_ALIGN_CENTER);
+    ASSERT(eb_css_default_style("span").display == EB_DISPLAY_INLINE);
+}
+
 TEST(test_resolve_individual_margins) {
     const char *css = "div { margin-top: 10px; margin-right: 20px; margin-bottom: 30px; margin-left: 40px; }";
     eb_stylesheet_t ss;
@@ -495,6 +505,7 @@ int main(void) {
     RUN(test_resolve_text_align);
     RUN(test_resolve_margin_shorthand);
     RUN(test_resolve_padding_shorthand);
+    RUN(test_default_style_of_all_block_elements);
     RUN(test_resolve_individual_margins);
     RUN(test_resolve_width_height);
     RUN(test_resolve_unmatched_selector);
