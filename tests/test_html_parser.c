@@ -164,6 +164,20 @@ TEST(test_non_void_elements) {
 
 // --- Full Parsing ---
 
+TEST(test_long_attribute_name_is_one_attribute) {
+    const char *html = "<p data-tracking-element-target-naid=\"x\" class=\"c\">t</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *p = eb_dom_find_by_tag(doc, "p");
+    ASSERT(p != NULL);
+    ASSERT(eb_dom_find_by_id(doc, "x") == NULL);
+    ASSERT(p->attr_count == 2);
+    ASSERT(strcmp(p->attrs[0].name, "data-tracking-element-target-na") == 0);
+    ASSERT(strcmp(p->attrs[0].value, "x") == 0);
+    ASSERT(strcmp(p->attrs[1].name, "class") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_null) {
     ASSERT(eb_html_parse(NULL, 0) == NULL);
     ASSERT(eb_html_parse("", 0) == NULL);
@@ -472,6 +486,7 @@ int main(void) {
     RUN(test_tokenizer_attributes_single_quotes);
     RUN(test_tokenizer_unquoted_attr_with_slash);
     RUN(test_tokenizer_unquoted_attr_then_self_closing);
+    RUN(test_long_attribute_name_is_one_attribute);
     RUN(test_tokenizer_case_insensitive_tags);
     RUN(test_void_elements_list);
     RUN(test_non_void_elements);

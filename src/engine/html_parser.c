@@ -106,10 +106,11 @@ static void parse_attributes(eb_tokenizer_t *tok, eb_html_token_t *token) {
         if (c == '>' || c == '/' || c == '\0') break;
         char name[EB_DOM_MAX_TAG_LEN] = {0};
         size_t ni = 0;
-        while (tok->pos < tok->len && ni < EB_DOM_MAX_TAG_LEN - 1) {
+        while (tok->pos < tok->len) {
             c = peek(tok);
             if (c == '=' || c == '>' || c == '/' || isspace((unsigned char)c)) break;
-            name[ni++] = (char)tolower((unsigned char)advance(tok));
+            advance(tok);
+            if (ni < EB_DOM_MAX_TAG_LEN - 1) name[ni++] = (char)tolower((unsigned char)c);
         }
         name[ni] = '\0';
         if (ni == 0) { advance(tok); continue; }
