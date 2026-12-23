@@ -148,8 +148,35 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     return s;
 }
 
+static bool is_box_length(const char *name) {
+    static const char *const names[] = {"margin","padding","width","height","border-width","border-radius","gap",NULL};
+    if (strncmp(name,"margin-",7)==0||strncmp(name,"padding-",8)==0) return true;
+    for (int i = 0; names[i]; i++) if (strcmp(name,names[i])==0) return true;
+    return false;
+}
+
+/* Copies value to out with each word of the form "<number>em" in pixels. */
+static void em_to_px(const char *value, int font_size, char *out, size_t max) {
+    size_t n = 0;
+    while (*value && n < max - 1) {
+        size_t len = strcspn(value, " \t\r\n\f");
+        char *unit;
+        double v = strtod(value, &unit);
+        if (len > 2 && unit == value + len - 2 && strncasecmp(unit, "em", 2) == 0 && v > -10000 && v < 10000) {
+            int w = snprintf(out + n, max - n, "%dpx", (int)(v * font_size + (v < 0 ? -0.5 : 0.5)));
+            n = w > 0 && (size_t)w < max - n ? n + (size_t)w : max - 1;
+        }
+        else for (size_t i = 0; i < len && n < max - 1; i++) out[n++] = value[i];
+        value += len;
+        if (*value && n < max - 1) out[n++] = *value++;
+    }
+    out[n] = '\0';
+}
+
 static void apply_property(eb_computed_style_t *s, const char *name, const char *value) {
     if (!s||!name||!value) return;
+    char px[EB_CSS_MAX_VALUE];
+    if (is_box_length(name)) { em_to_px(value, s->font_size, px, sizeof(px)); value = px; }
     /* A color value this parser does not understand ("rgba(...)", "hsl(...)")
      * leaves the property as it was, as CSS ignores an invalid declaration. */
     if (strcmp(name,"color")==0) { eb_color_t c; if (parse_color_value(value,&c)) s->color=c; }
@@ -302,7 +329,13 @@ eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
     for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
     qsort(matches,(size_t)match_count,sizeof(eb_rule_match_t),compare_matches);
-    for (int m=0; m<match_count; m++) { const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index]; for (int j=0; j<rule->prop_count; j++) apply_property(&s,rule->properties[j].name,rule->properties[j].value); }
+    /* The font size comes first: lengths in em depend on its final value. */
+    for (int pass=0; pass<2; pass++)
+        for (int m=0; m<match_count; m++) {
+            const eb_css_rule_t *rule=&ss->rules[matches[m].rule_index];
+            for (int j=0; j<rule->prop_count; j++)
+                if ((strcmp(rule->properties[j].name,"font-size")==0)==(pass==0)) apply_property(&s,rule->properties[j].name,rule->properties[j].value);
+        }
     return s;
 }
 
@@ -322,8 +355,8 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, co
     return s;
 }
 
-void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css) {
-    if (!style||!inline_css) return;
+/* Applies the font-size declarations only, or all the others. */
+static void apply_inline_pass(eb_computed_style_t *style, const char *inline_css, bool font_size) {
     char buf[EB_CSS_MAX_VALUE*2]; strncpy(buf,inline_css,sizeof(buf)-1); buf[sizeof(buf)-1]='\0';
     char *p = buf;
     while (*p) {
@@ -332,6 +365,12 @@ void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_cs
         char name[EB_CSS_MAX_VALUE]={0}; strncpy(name,ns,EB_CSS_MAX_VALUE-1); trim(name); p++;
         while (*p&&isspace((unsigned char)*p)) p++; char *vs=p; while (*p&&*p!=';') p++; if (*p) { *p='\0'; p++; }
         char value[EB_CSS_MAX_VALUE]={0}; strncpy(value,vs,EB_CSS_MAX_VALUE-1); trim(value);
-        if (name[0]&&value[0]) apply_property(style,name,value);
+        if (name[0]&&value[0]&&(strcmp(name,"font-size")==0)==font_size) apply_property(style,name,value);
     }
+}
+
+void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css) {
+    if (!style||!inline_css) return;
+    apply_inline_pass(style, inline_css, true);
+    apply_inline_pass(style, inline_css, false);
 }
