@@ -10,16 +10,16 @@ export default function ToastContainer() {
     <div className="fixed bottom-4 right-4 z-toast flex flex-col gap-2 pointer-events-none">
       <AnimatePresence>
         {toasts.map(toast => (
-          <ToastItem key={toast.id} toast={toast} onClose={() => removeToast(toast.id)} />
+          <ToastItem key={toast.id} toast={toast} onClose={removeToast} />
         ))}
       </AnimatePresence>
     </div>
   );
 }
 
-function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
+function ToastItem({ toast, onClose }: { toast: Toast; onClose: (id: string) => void }) {
   useEffect(() => {
-    const timer = setTimeout(onClose, toast.duration ?? 3000);
+    const timer = setTimeout(() => onClose(toast.id), toast.duration ?? 3000);
     return () => clearTimeout(timer);
   }, [toast.id, toast.duration, onClose]);
 
@@ -40,7 +40,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
     >
       <span className="flex-shrink-0">{config.icon}</span>
       <span className="text-sm flex-1">{toast.message}</span>
-      <button onClick={onClose} className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity">
+      <button onClick={() => onClose(toast.id)} className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity">
         <X size={13} />
       </button>
     </motion.div>
