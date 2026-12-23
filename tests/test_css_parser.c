@@ -113,6 +113,18 @@ TEST(test_default_inline_elements) {
     }
 }
 
+TEST(test_color_hsl_forms) {
+    static const struct { const char *text; int r, g, b, a; } cases[] = {
+        {"hsl(0, 100%, 50%)", 255, 0, 0, 255}, {"hsl(120, 100%, 25%)", 0, 128, 0, 255}, {"hsl(240,100%,50%)", 0, 0, 255, 255},
+        {"hsl(39 100% 50%)", 255, 166, 0, 255}, {"hsla(-120deg, 100%, 50%, 0.5)", 0, 0, 255, 128}, {"hsl(0 0% 100% / 0%)", 255, 255, 255, 0},
+        {"hsl(720, 100%, 50%)", 255, 0, 0, 255}, {"hsl(10, 20, 30)", 0, 0, 0, 255}, {"hsl(10, 20%)", 0, 0, 0, 255},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        eb_color_t c = eb_css_parse_color(cases[i].text);
+        ASSERT(c.r == cases[i].r && c.g == cases[i].g && c.b == cases[i].b && c.a == cases[i].a);
+    }
+}
+
 TEST(test_default_heading_sizes) {
     ASSERT(eb_css_default_style("h1").font_size == 32);
     ASSERT(eb_css_default_style("h2").font_size == 24);
@@ -439,7 +451,7 @@ TEST(test_resolve_background_shorthand_color) {
 TEST(test_resolve_unknown_color_value_is_ignored) {
     const char *css =
         "div { background-color: yellow; border-color: blue; color: green; }"
-        ".x { background-color: rgba(0, 0, 0, 0.5); border-color: hsl(0, 100%, 50%); color: hsla(0, 100%, 50%, 0.5); }";
+        ".x { background-color: rgba(0, 0, 0, 0.5); border-color: lab(50% 40 59); color: lch(52% 72 50); }";
     eb_stylesheet_t ss;
     eb_css_init_stylesheet(&ss);
     eb_css_parse(&ss, css, strlen(css));
@@ -451,7 +463,7 @@ TEST(test_resolve_unknown_color_value_is_ignored) {
 
 TEST(test_inline_unknown_color_value_is_ignored) {
     eb_computed_style_t s = eb_css_default_style("span");
-    eb_css_apply_inline_style(&s, "color: green; color: hsl(0, 100%, 50%)");
+    eb_css_apply_inline_style(&s, "color: green; color: lab(50% 40 59)");
     ASSERT(s.color.r == 0 && s.color.g == 128 && s.color.b == 0);
 }
 
@@ -471,6 +483,7 @@ int main(void) {
     RUN(test_default_block_elements);
     RUN(test_default_inline_elements);
     RUN(test_default_heading_sizes);
+    RUN(test_color_hsl_forms);
     RUN(test_default_heading_bold);
     RUN(test_default_bold_tags);
     RUN(test_default_italic_tags);
