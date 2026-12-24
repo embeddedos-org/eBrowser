@@ -261,6 +261,24 @@ TEST(test_alloc_alignment) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_alloc_size_overflow) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    /* Adding the canaries to these sizes would wrap to a tiny allocation. */
+    for (size_t k = 0; k < 20; k++) {
+        ASSERT(eb_safe_malloc(&ctx, SIZE_MAX - k) == NULL);
+        ASSERT(eb_mem_calloc(&ctx, 1, SIZE_MAX - k, __FILE__, __LINE__, __func__) == NULL);
+    }
+    char *p = (char *)eb_safe_malloc(&ctx, 8);
+    ASSERT(p != NULL);
+    ASSERT(eb_mem_realloc(&ctx, p, SIZE_MAX - 15, __FILE__, __LINE__, __func__) == NULL);
+    ASSERT(ctx.alloc_count == 1);
+    ASSERT(ctx.total_alloc == 8);
+    eb_safe_free(&ctx, p);
+    ASSERT(ctx.overflows == 0);
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_strdup_null) {
     eb_mem_safety_t ctx;
     eb_mem_safety_init(&ctx);
@@ -332,6 +350,7 @@ int main(void) {
     RUN(test_strdup); RUN(test_strdup_null);
     RUN(test_pool_basic); RUN(test_pool_exhaustion);
     RUN(test_alloc_alignment);
+    RUN(test_alloc_size_overflow);
     RUN(test_secure_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;

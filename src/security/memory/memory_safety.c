@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "eBrowser/memory_safety.h"
 #include "eBrowser/compat.h"
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -41,6 +42,9 @@ void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
     if (ctx->total_alloc + size > ctx->limit) return NULL;
     if (ctx->alloc_count >= EB_MEM_MAX_ALLOCS) return NULL;
 
+    /* The space around the block must not wrap the size: malloc() would return a
+     * tiny block and the canaries would be written outside it. */
+    if (size > SIZE_MAX - MEM_HEAD - sizeof(uint32_t)) return NULL;
     size_t total = MEM_HEAD + size + sizeof(uint32_t);
     uint8_t *raw = (uint8_t *)malloc(total);
     if (!raw) return NULL;
