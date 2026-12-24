@@ -453,14 +453,17 @@ static eb_tls_session_t s_session_cache[16];
 static int s_session_count = 0;
 
 int eb_tls_session_save(const eb_tls_session_t *session) {
-    if (!session || s_session_count >= 16) return -1;
+    if (!session) return -1;
+    int slot = -1;      /* the entry of this host, or else an unused one */
     for (int i = 0; i < s_session_count; i++) {
-        if (strcmp(s_session_cache[i].hostname, session->hostname) == 0) {
-            s_session_cache[i] = *session;
-            return 0;
-        }
+        if (strcmp(s_session_cache[i].hostname, session->hostname) == 0) { slot = i; break; }
+        if (slot < 0 && !s_session_cache[i].valid) slot = i;
     }
-    s_session_cache[s_session_count++] = *session;
+    if (slot < 0) {
+        if (s_session_count >= 16) return -1;
+        slot = s_session_count++;
+    }
+    s_session_cache[slot] = *session;
     return 0;
 }
 
