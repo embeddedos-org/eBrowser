@@ -11,6 +11,19 @@
  * canary is in its last bytes, directly before the block. */
 #define MEM_HEAD 16
 
+/* The canary behind a block is at an unaligned address when the block size is
+ * not a multiple of 4, so it is copied and not accessed through a uint32_t *. */
+static void canary_put(void *at) {
+    const uint32_t v = EB_MEM_CANARY;
+    memcpy(at, &v, sizeof(v));
+}
+
+static bool canary_ok(const void *at) {
+    uint32_t v;
+    memcpy(&v, at, sizeof(v));
+    return v == EB_MEM_CANARY;
+}
+
 static uint64_t mem_now(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -50,8 +63,8 @@ void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
     if (!raw) return NULL;
     memset(raw, EB_MEM_UNINIT_FILL, total);
 
-    *(uint32_t *)(raw + MEM_HEAD - sizeof(uint32_t)) = EB_MEM_CANARY;
-    *(uint32_t *)(raw + MEM_HEAD + size) = EB_MEM_CANARY;
+    canary_put(raw + MEM_HEAD - sizeof(uint32_t));
+    canary_put(raw + MEM_HEAD + size);
     void *user = raw + MEM_HEAD;
 
     eb_alloc_info_t *info = &ctx->allocs[ctx->alloc_count++];
@@ -96,8 +109,8 @@ void eb_mem_free(eb_mem_safety_t *ctx, void *ptr,
         ctx->double_frees++; return;
     }
     uint8_t *raw = (uint8_t *)ptr - MEM_HEAD;
-    if (*(uint32_t *)((uint8_t *)ptr - sizeof(uint32_t)) != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
-    if (*(uint32_t *)((uint8_t *)ptr + info->requested) != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] OVERFLOW at %s:%d\n", file, line); }
+    if (!canary_ok((uint8_t *)ptr - sizeof(uint32_t))) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
+    if (!canary_ok((uint8_t *)ptr + info->requested)) { ctx->overflows++; fprintf(stderr, "[MEM] OVERFLOW at %s:%d\n", file, line); }
     if (ctx->zero_on_free) memset(ptr, 0, info->requested);
     memset(ptr, EB_MEM_FREED_FILL, info->requested);
     info->freed = true; info->file = file; info->line = line; info->func = func;
@@ -161,9 +174,8 @@ bool eb_mem_check_canaries(eb_mem_safety_t *ctx) {
     for (int i = 0; i < ctx->alloc_count; i++) {
         eb_alloc_info_t *a = &ctx->allocs[i];
         if (a->freed) continue;
-        uint8_t *raw = (uint8_t *)a->ptr - sizeof(uint32_t);
-        if (*(uint32_t *)raw != EB_MEM_CANARY) { ok = false; ctx->overflows++; }
-        if (*(uint32_t *)((uint8_t *)a->ptr + a->requested) != EB_MEM_CANARY) { ok = false; ctx->overflows++; }
+        if (!canary_ok((uint8_t *)a->ptr - sizeof(uint32_t))) { ok = false; ctx->overflows++; }
+        if (!canary_ok((uint8_t *)a->ptr + a->requested)) { ok = false; ctx->overflows++; }
     }
     return ok;
 }

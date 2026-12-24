@@ -261,6 +261,26 @@ TEST(test_alloc_alignment) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_canary_unaligned_size) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    /* The canary follows the block directly, also when that address is unaligned. */
+    for (size_t size = 1; size <= 8; size++) {
+        uint8_t *p = eb_safe_malloc(&ctx, size);
+        ASSERT(p != NULL);
+        ASSERT(eb_mem_check_canaries(&ctx) == true);
+        for (size_t i = 0; i < sizeof(uint32_t); i++) {
+            p[size + i] ^= 0xFF;
+            ASSERT(eb_mem_check_canaries(&ctx) == false);
+            p[size + i] ^= 0xFF;
+        }
+        int seen = ctx.overflows;
+        eb_safe_free(&ctx, p);
+        ASSERT(ctx.overflows == seen);
+    }
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_alloc_size_overflow) {
     static eb_mem_safety_t ctx;
     eb_mem_safety_init(&ctx);
@@ -350,6 +370,7 @@ int main(void) {
     RUN(test_strdup); RUN(test_strdup_null);
     RUN(test_pool_basic); RUN(test_pool_exhaustion);
     RUN(test_alloc_alignment);
+    RUN(test_canary_unaligned_size);
     RUN(test_alloc_size_overflow);
     RUN(test_secure_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
