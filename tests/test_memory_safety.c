@@ -3,6 +3,7 @@
 #include "eBrowser/memory_safety.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
@@ -242,6 +243,62 @@ TEST(test_strdup) {
     eb_mem_safety_destroy(&ctx);
 }
 
+TEST(test_alloc_alignment) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    for (size_t size = 1; size < 40; size++) {
+        void *p = eb_safe_malloc(&ctx, size);
+        ASSERT(p != NULL);
+        ASSERT((uintptr_t)p % 8 == 0);
+        eb_safe_free(&ctx, p);
+    }
+    ASSERT(ctx.overflows == 0);
+    uint8_t *b = eb_safe_malloc(&ctx, 8);
+    b[-1] ^= 0xFF;              /* a write before the block is still noticed */
+    ASSERT(eb_mem_check_canaries(&ctx) == false);
+    b[-1] ^= 0xFF;
+    eb_safe_free(&ctx, b);
+    eb_mem_safety_destroy(&ctx);
+}
+
+TEST(test_canary_unaligned_size) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    /* The canary follows the block directly, also when that address is unaligned. */
+    for (size_t size = 1; size <= 8; size++) {
+        uint8_t *p = eb_safe_malloc(&ctx, size);
+        ASSERT(p != NULL);
+        ASSERT(eb_mem_check_canaries(&ctx) == true);
+        for (size_t i = 0; i < sizeof(uint32_t); i++) {
+            p[size + i] ^= 0xFF;
+            ASSERT(eb_mem_check_canaries(&ctx) == false);
+            p[size + i] ^= 0xFF;
+        }
+        int seen = ctx.overflows;
+        eb_safe_free(&ctx, p);
+        ASSERT(ctx.overflows == seen);
+    }
+    eb_mem_safety_destroy(&ctx);
+}
+
+TEST(test_alloc_size_overflow) {
+    static eb_mem_safety_t ctx;
+    eb_mem_safety_init(&ctx);
+    /* Adding the canaries to these sizes would wrap to a tiny allocation. */
+    for (size_t k = 0; k < 20; k++) {
+        ASSERT(eb_safe_malloc(&ctx, SIZE_MAX - k) == NULL);
+        ASSERT(eb_mem_calloc(&ctx, 1, SIZE_MAX - k, __FILE__, __LINE__, __func__) == NULL);
+    }
+    char *p = (char *)eb_safe_malloc(&ctx, 8);
+    ASSERT(p != NULL);
+    ASSERT(eb_mem_realloc(&ctx, p, SIZE_MAX - 15, __FILE__, __LINE__, __func__) == NULL);
+    ASSERT(ctx.alloc_count == 1);
+    ASSERT(ctx.total_alloc == 8);
+    eb_safe_free(&ctx, p);
+    ASSERT(ctx.overflows == 0);
+    eb_mem_safety_destroy(&ctx);
+}
+
 TEST(test_strdup_null) {
     eb_mem_safety_t ctx;
     eb_mem_safety_init(&ctx);
@@ -312,6 +369,9 @@ int main(void) {
     RUN(test_realloc_null_allocs);
     RUN(test_strdup); RUN(test_strdup_null);
     RUN(test_pool_basic); RUN(test_pool_exhaustion);
+    RUN(test_alloc_alignment);
+    RUN(test_canary_unaligned_size);
+    RUN(test_alloc_size_overflow);
     RUN(test_secure_zero);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
