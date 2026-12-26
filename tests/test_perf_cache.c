@@ -179,6 +179,55 @@ TEST(test_random_sequences_match_reference_lru) {
     }
 }
 
+/* Regression: putting a new value under a key that is already cached kept
+ * the old entry's creation time, so the new value's TTL was counted from the
+ * first put. A value refreshed with a 10 s TTL after the old one had been
+ * cached for 20 s was treated as expired on the next get and dropped. */
+TEST(test_put_update_restarts_ttl) {
+    eb_lru_cache_t c;
+    eb_cache_init(&c, 4, 4096);
+    ASSERT(eb_cache_put(&c, "k", "old", 4, 10) == true);
+    ASSERT(c.count == 1);
+    ASSERT(c.entries[0].created >= 20u * 1000000u);
+    c.entries[0].created -= 20u * 1000000u;   /* the old value is 20 s old */
+    ASSERT(eb_cache_put(&c, "k", "new", 4, 10) == true);
+    size_t sz = 0;
+    void *v = eb_cache_get(&c, "k", &sz);
+    ASSERT(v != NULL);
+    ASSERT(sz == 4);
+    ASSERT(strcmp((const char *)v, "new") == 0);
+    ASSERT(c.count == 1);
+    ASSERT(c.misses == 0);
+    eb_cache_destroy(&c);
+}
+
+/* The old entry's age must not leak into the new value however the TTLs of
+ * the two puts compare. */
+TEST(test_put_update_ttl_many_ages) {
+    static const uint32_t ttls[] = { 1, 2, 5, 30 };
+    for (size_t t = 0; t < sizeof(ttls) / sizeof(ttls[0]); t++) {
+        for (uint32_t age = 0; age <= 2 * ttls[t] + 2; age++) {
+            eb_lru_cache_t c;
+            eb_cache_init(&c, 4, 4096);
+            ASSERT(eb_cache_put(&c, "a", "1", 2, ttls[t]));
+            ASSERT(eb_cache_put(&c, "k", "old", 4, ttls[t]));
+            uint64_t back = (uint64_t)age * 1000000u;
+            if (c.entries[0].created < back || c.entries[1].created < back) {
+                eb_cache_destroy(&c);   /* clock too close to its epoch to age */
+                continue;
+            }
+            for (int i = 0; i < c.count; i++) c.entries[i].created -= back;
+            ASSERT(eb_cache_put(&c, "k", "new", 4, ttls[t]));
+            void *v = eb_cache_get(&c, "k", NULL);
+            ASSERT(v != NULL);
+            ASSERT(strcmp((const char *)v, "new") == 0);
+            /* "a" was not touched, so its own age still applies. */
+            ASSERT((eb_cache_get(&c, "a", NULL) != NULL) == (age <= ttls[t]));
+            eb_cache_destroy(&c);
+        }
+    }
+}
+
 int main(void) {
     printf("=== Performance LRU Cache Tests ===\n");
     RUN(test_get_null_cache_does_not_crash);
@@ -190,6 +239,8 @@ int main(void) {
     RUN(test_eviction_order_survives_earlier_evictions);
     RUN(test_remove_keeps_list_consistent);
     RUN(test_random_sequences_match_reference_lru);
+    RUN(test_put_update_restarts_ttl);
+    RUN(test_put_update_ttl_many_ages);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
