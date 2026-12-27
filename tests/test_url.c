@@ -27,6 +27,20 @@ TEST(test_ipv6_literal_host) {
     ASSERT(strcmp(u.host, "[2001:db8::1]") == 0);
     ASSERT(u.port == 443);
 }
+/* Without the closing bracket the text is not an IPv6 literal: the host ends
+ * at the first colon, as for any other host, and nothing is read past it. */
+TEST(test_ipv6_unclosed_bracket) {
+    eb_url_t u;
+    ASSERT(eb_url_parse("http://[::1/x", &u));
+    ASSERT(strcmp(u.host, "[") == 0);
+    ASSERT(u.port == 0);
+    ASSERT(eb_url_parse("http://[abc/x]", &u));   /* a bracket in the path does not close it */
+    ASSERT(strcmp(u.host, "[abc") == 0);
+    ASSERT(strcmp(u.path, "/x]") == 0);
+    ASSERT(eb_url_parse("http://[", &u));
+    ASSERT(strcmp(u.host, "[") == 0);
+    ASSERT(strcmp(u.path, "/") == 0);
+}
 
 TEST(test_default_port_unknown) { ASSERT(eb_url_default_port("ws") == 80); }
 TEST(test_default_port_null) { ASSERT(eb_url_default_port(NULL) == 80); }
@@ -319,6 +333,7 @@ int main(void) {
     RUN(test_default_port_https);
     RUN(test_default_port_ftp);
     RUN(test_ipv6_literal_host);
+    RUN(test_ipv6_unclosed_bracket);
     RUN(test_default_port_unknown);
     RUN(test_default_port_null);
     RUN(test_parse_full_url);
