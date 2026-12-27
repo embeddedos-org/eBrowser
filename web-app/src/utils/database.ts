@@ -255,6 +255,15 @@ export const readingListDB = {
   async add(item: Omit<ReadingListItem, 'id' | 'addedAt' | 'isRead'>) {
     return db.readingList.add({ ...item, addedAt: new Date(), isRead: false });
   },
+  /** Adds the page unless its address is already in the list; returns whether it was added. */
+  async addIfNew(item: Omit<ReadingListItem, 'id' | 'addedAt' | 'isRead'>) {
+    // One transaction, so two saves at the same moment cannot both add it.
+    return db.transaction('rw', db.readingList, async () => {
+      if (await db.readingList.where('url').equals(item.url).count()) return false;
+      await db.readingList.add({ ...item, addedAt: new Date(), isRead: false });
+      return true;
+    });
+  },
   async getAll() {
     return db.readingList.orderBy('addedAt').reverse().toArray();
   },

@@ -23,7 +23,7 @@ vi.mock('@/utils/database', () => ({
     deleteEntry: vi.fn(async () => undefined),
   },
   downloadDB: { getAll: vi.fn(async () => []) },
-  readingListDB: { getAll: vi.fn(async () => []), add: vi.fn(async () => 1) },
+  readingListDB: { getAll: vi.fn(async () => []), addIfNew: vi.fn(async () => true) },
   passwordDB: { getAll: vi.fn(async () => []) },
   onDataChange: () => () => {},
 }));
@@ -50,20 +50,34 @@ describe('Add to Reading List', () => {
     store().updateTab(store().activeTabId!, { title: 'Article', favicon: 'https://a.test/icon.png' });
     add();
     await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'success' }]));
-    expect(readingListDB.add).toHaveBeenCalledWith({ url: 'https://a.test/article', title: 'Article', favicon: 'https://a.test/icon.png' });
+    // without the icon, whose address is a lookup at Google
+    expect(readingListDB.addIfNew).toHaveBeenCalledWith({ url: 'https://a.test/article', title: 'Article' });
   });
 
-  it('does not add a page twice', async () => {
-    vi.mocked(readingListDB.getAll).mockResolvedValue([{ id: 1, url: 'https://a.test/', title: 'A', addedAt: new Date(), isRead: false }]);
+  it('says that a page saved from an Incognito tab stays in the list', async () => {
+    store().navigateTo('https://a.test/');
+    store().updateTab(store().activeTabId!, { isIncognito: true });
+    add();
+    await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'success', message: expect.stringContaining('Incognito') }]));
+  });
+
+  it('says that the page was not saved when the database fails', async () => {
+    vi.mocked(readingListDB.addIfNew).mockRejectedValueOnce(new Error('QuotaExceededError'));
+    store().navigateTo('https://a.test/');
+    add();
+    await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'error' }]));
+  });
+
+  it('says that a page is already in the list', async () => {
+    vi.mocked(readingListDB.addIfNew).mockResolvedValueOnce(false);
     store().navigateTo('https://a.test/');
     add();
     await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'info' }]));
-    expect(readingListDB.add).not.toHaveBeenCalled();
   });
 
   it('explains that an internal page cannot be saved', async () => {
     add();
     await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'warning' }]));
-    expect(readingListDB.add).not.toHaveBeenCalled();
+    expect(readingListDB.addIfNew).not.toHaveBeenCalled();
   });
 });
