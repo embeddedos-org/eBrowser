@@ -45,6 +45,48 @@ TEST(test_url_without_path) {
     ASSERT(strcmp(name_for("example.com/b.zip?u=http://x"), "b.zip") == 0);
 }
 
+TEST(test_scheme_relative_url) {
+    ASSERT(strcmp(name_for("//example.com"), "download") == 0);
+    ASSERT(strcmp(name_for("//example.com?x=1"), "download") == 0);
+    ASSERT(strcmp(name_for("//example.com/files/a.zip"), "a.zip") == 0);
+}
+
+TEST(test_scheme_separator_inside_the_path) {
+    ASSERT(strcmp(name_for("example.com/path://file.zip"), "file.zip") == 0);
+    ASSERT(strcmp(name_for("/get/http://example.com/a.zip"), "a.zip") == 0);
+    ASSERT(strcmp(name_for("https://example.com/web/http://b.com"), "b.com") == 0);
+}
+
+TEST(test_malformed_url_falls_back_to_download) {
+    static const char *const urls[] = {"", "/", "//", "///", "://", "https:", "https://", "https:///",
+                                       "?", "#", "?a/b", "#a/b", "//?a/b", "https://?a/b", "https://#/x"};
+    for (size_t i = 0; i < sizeof urls / sizeof urls[0]; i++) {
+        if (strcmp(name_for(urls[i]), "download") != 0) printf("[%s -> %s] ", urls[i], name_for(urls[i]));
+        ASSERT(strcmp(name_for(urls[i]), "download") == 0);
+    }
+}
+
+TEST(test_long_name_is_cut_off) {
+    char url[EB_DL_NAME_MAX + 64] = "https://example.com/";
+    size_t start = strlen(url);
+    memset(url + start, 'n', EB_DL_NAME_MAX + 10);
+    ASSERT(strlen(name_for(url)) == EB_DL_NAME_MAX - 1);
+}
+
+TEST(test_start_fails) {
+    static eb_download_mgr_t dm;
+    eb_dl_init(&dm, "/dl");
+    ASSERT(eb_dl_start(NULL, "https://example.com/a", NULL) == -1);
+    ASSERT(eb_dl_start(&dm, NULL, NULL) == -1);
+    ASSERT(dm.count == 0 && dm.active_count == 0);
+    for (int i = 0; i < dm.max_concurrent; i++) ASSERT(eb_dl_start(&dm, "https://example.com/a", NULL) > 0);
+    ASSERT(eb_dl_start(&dm, "https://example.com/a", NULL) == -2);
+    dm.max_concurrent = EB_DL_MAX + 1;
+    while (dm.count < EB_DL_MAX) ASSERT(eb_dl_start(&dm, "https://example.com/a", NULL) > 0);
+    ASSERT(eb_dl_start(&dm, "https://example.com/a", NULL) == -1);
+    ASSERT(dm.count == EB_DL_MAX);
+}
+
 TEST(test_slash_in_query_does_not_start_a_segment) {
     ASSERT(strcmp(name_for("https://example.com/get/archive.zip?next=/home/index.html"), "archive.zip") == 0);
 }
@@ -126,7 +168,9 @@ int main(void) {
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
     RUN(test_trailing_slash_falls_back_to_download); RUN(test_explicit_filename_is_kept);
-    RUN(test_url_without_path);
+    RUN(test_url_without_path); RUN(test_scheme_relative_url);
+    RUN(test_scheme_separator_inside_the_path); RUN(test_malformed_url_falls_back_to_download);
+    RUN(test_long_name_is_cut_off); RUN(test_start_fails);
     RUN(test_resume_waits_for_a_free_slot); RUN(test_retry_waits_for_a_free_slot);
     RUN(test_resume_with_a_free_slot_still_works);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
