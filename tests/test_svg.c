@@ -44,6 +44,23 @@ TEST(test_svg_parse_circle) {
     ASSERT(svg.shapes[0].stroke_width == 2);
 }
 
+TEST(test_svg_path_repeated_coordinates) {
+    const char *s = "<svg><path d=\"m10 10 5 0 0 5\"/><path d=\"M10 10h5 5v2 3\"/><path d=\"M1 1 2 2l1 1 1 1\"/></svg>";
+    static eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 3);
+    eb_svg_point_t *p = svg.shapes[0].data.path.points;
+    ASSERT(svg.shapes[0].data.path.count == 3);
+    ASSERT(p[1].x == 15 && p[1].y == 10);
+    ASSERT(p[2].x == 15 && p[2].y == 15);
+    p = svg.shapes[1].data.path.points;
+    ASSERT(svg.shapes[1].data.path.count == 5);
+    ASSERT(p[2].x == 20 && p[2].y == 10);
+    ASSERT(p[4].x == 20 && p[4].y == 15);
+    p = svg.shapes[2].data.path.points;
+    ASSERT(p[1].x == 2 && p[3].x == 4 && p[3].y == 4);
+}
+
 TEST(test_svg_parse_ellipse) {
     const char *s = "<svg><ellipse cx=\"100\" cy=\"50\" rx=\"60\" ry=\"30\" fill=\"green\"/></svg>";
     eb_svg_element_t svg;
@@ -164,6 +181,7 @@ int main(void) {
     RUN(test_svg_parse_null);
     RUN(test_svg_parse_rect);
     RUN(test_svg_parse_circle);
+    RUN(test_svg_path_repeated_coordinates);
     RUN(test_svg_parse_ellipse);
     RUN(test_svg_parse_line);
     RUN(test_svg_parse_polyline);
