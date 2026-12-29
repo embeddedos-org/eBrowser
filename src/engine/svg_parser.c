@@ -86,6 +86,13 @@ static void parse_points(const char *pts, eb_svg_point_t *out, int *count, int m
     }
 }
 
+static void skip_numbers(const char **p, const char *end, int n) {
+    while (n-- > 0) {
+        (void)parse_int(p, end);
+        while (*p < end && (**p == ',' || isspace((unsigned char)**p))) (*p)++;
+    }
+}
+
 static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int max) {
     if (!d||!out||!count) return;
     *count = 0;
@@ -106,6 +113,19 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
             case 'V': cy=parse_int(&p,end); break;
             case 'v': cy+=parse_int(&p,end); break;
             case 'Z': case 'z': if(*count>0){cx=out[0].x;cy=out[0].y;} break;
+            /* Curves are drawn as one line to their end point; the control
+             * points and the arc parameters before it are not on the path. */
+            case 'C': case 'c': case 'S': case 's': case 'Q': case 'q': case 'T': case 't': case 'A': case 'a': {
+                char up=(char)toupper((unsigned char)cmd);
+                if (up=='A') {
+                    skip_numbers(&p,end,3);
+                    /* The two flags are one digit each and may touch: "0 01 5 5". */
+                    for (int f=0; f<2; f++) { while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; if(p<end&&(*p=='0'||*p=='1'))p++; }
+                    while(p<end&&(*p==','||isspace((unsigned char)*p)))p++;
+                } else skip_numbers(&p,end,up=='C'?4:up=='T'?0:2);
+                int ex=parse_int(&p,end); while(p<end&&(*p==','||isspace((unsigned char)*p)))p++; int ey=parse_int(&p,end);
+                bool rel=cmd!=up; cx=rel?cx+ex:ex; cy=rel?cy+ey:ey; break;
+            }
             default: p++; continue;
         }
         out[*count].x=cx; out[*count].y=cy; (*count)++;
