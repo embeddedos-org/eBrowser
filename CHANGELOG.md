@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Rendering: borders and backgrounds are drawn at their CSS size**
+  - A border is `border-width` pixels thick instead of one pixel more, and a background or
+    border no longer covers an extra column and row to the right of and below its box.
+
 - **Bookmarks: a malformed bookmarks file can no longer silently lose bookmarks (#67)**
   - `eb_bm_load()` now reports a partial load (returns `-2`, with the bad lines counted in
     `load_errors`) instead of silently skipping records, and the browser logs the damage

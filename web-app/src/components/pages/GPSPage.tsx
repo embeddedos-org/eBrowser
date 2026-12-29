@@ -62,10 +62,13 @@ export default function GPSPage() {
       );
       const data = await res.json();
       if (data.current_weather) {
+        // The hourly values start at midnight; take the ones of the current hour.
+        const hour = `${data.current_weather.time.slice(0, 13)}:00`;
+        const hourIndex = data.hourly?.time?.indexOf(hour) ?? -1;
         setWeather({
           temp: Math.round(data.current_weather.temperature),
           condition: getWeatherCondition(data.current_weather.weathercode),
-          humidity: data.hourly?.relativehumidity_2m?.[0] ?? 0,
+          humidity: data.hourly?.relativehumidity_2m?.[hourIndex] ?? 0,
           wind: Math.round(data.current_weather.windspeed),
           city: locationName || 'Your Location',
           country: '',
@@ -76,20 +79,25 @@ export default function GPSPage() {
     }
   };
 
+  // WMO weather interpretation codes, as listed in https://open-meteo.com/en/docs
   const getWeatherCondition = (code: number): string => {
-    if (code === 0) return 'Clear Sky';
-    if (code <= 3) return 'Partly Cloudy';
-    if (code <= 9) return 'Foggy';
-    if (code <= 19) return 'Drizzle';
-    if (code <= 29) return 'Rain';
-    if (code <= 39) return 'Snow';
-    if (code <= 49) return 'Sleet';
-    if (code <= 59) return 'Freezing Rain';
-    if (code <= 69) return 'Heavy Snow';
-    if (code <= 79) return 'Ice Pellets';
-    if (code <= 84) return 'Rain Showers';
-    if (code <= 94) return 'Thunderstorm';
-    return 'Severe Weather';
+    switch (code) {
+      case 0: return 'Clear Sky';
+      case 1: case 2: return 'Partly Cloudy';
+      case 3: return 'Overcast';
+      case 45: case 48: return 'Foggy';
+      case 51: case 53: case 55: return 'Drizzle';
+      case 56: case 57: return 'Freezing Drizzle';
+      case 61: case 63: case 65: return 'Rain';
+      case 66: case 67: return 'Freezing Rain';
+      case 71: case 73: case 75: return 'Snow';
+      case 77: return 'Snow Grains';
+      case 80: case 81: case 82: return 'Rain Showers';
+      case 85: case 86: return 'Snow Showers';
+      case 95: case 97: return 'Thunderstorm';
+      case 96: case 99: return 'Thunderstorm with Hail';
+      default: return 'Unknown';
+    }
   };
 
   useEffect(() => {
