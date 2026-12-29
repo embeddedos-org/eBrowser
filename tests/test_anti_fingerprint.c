@@ -48,6 +48,32 @@ TEST(test_level_strict) {
     eb_afp_destroy(&afp);
 }
 
+TEST(test_level_change_resets) {
+    eb_anti_fingerprint_t afp;
+    eb_afp_init(&afp);
+    eb_afp_set_level(&afp, EB_AFP_TOR_LIKE);
+    ASSERT(afp.canvas_noise == true);
+    eb_afp_set_level(&afp, EB_AFP_STANDARD);
+    ASSERT(eb_afp_should_block_canvas_read(&afp) == false);
+    ASSERT(eb_afp_get_ua(&afp) == NULL);
+    ASSERT(afp.spoof_cores == false);
+    eb_afp_set_level(&afp, EB_AFP_OFF);
+    ASSERT(afp.block_battery_api == false);
+    ASSERT(eb_afp_get_webgl_renderer(&afp) == NULL);
+}
+
+TEST(test_level_keeps_random_ua) {
+    eb_anti_fingerprint_t afp;
+    memset(&afp, 0, sizeof(afp));
+    eb_afp_init(&afp);
+    eb_afp_set_level(&afp, EB_AFP_STRICT);
+    strcpy(afp.spoofed_ua, "chosen");
+    eb_afp_set_level(&afp, EB_AFP_STRICT);
+    ASSERT(strcmp(eb_afp_get_ua(&afp), "chosen") == 0);
+    eb_afp_set_level(&afp, EB_AFP_TOR_LIKE);
+    ASSERT(strcmp(eb_afp_get_ua(&afp), "chosen") != 0);
+}
+
 TEST(test_level_tor) {
     eb_anti_fingerprint_t afp;
     eb_afp_init(&afp);
@@ -213,6 +239,8 @@ int main(void) {
     RUN(test_level_strict); RUN(test_level_tor);
     RUN(test_canvas_noise_modifies_pixels); RUN(test_canvas_noise_off);
     RUN(test_block_canvas_read); RUN(test_webgl_spoofing);
+    RUN(test_level_change_resets);
+    RUN(test_level_keeps_random_ua);
     RUN(test_timing_jitter); RUN(test_font_restriction);
     RUN(test_ua_spoofing); RUN(test_ua_randomize);
     RUN(test_screen_normalization); RUN(test_entropy_score);
