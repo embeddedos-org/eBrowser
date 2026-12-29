@@ -103,7 +103,13 @@ bool eb_omnibox_looks_like_url(const char *s) {
     }
 
     /* IPv6-literal in brackets */
-    if (s[0] == '[') return true;
+    if (s[0] == '[') {
+        size_t n = strspn(s + 1, "0123456789abcdefABCDEF:.");
+        const char *after = s + 1 + n;
+        if (*after != ']' || !memchr(s + 1, ':', n)) return false;
+        after++;
+        return *after == '\0' || strchr(":/?#", *after) != NULL;
+    }
 
     /* Walk up to the first '/' '?' '#' or end — that span is the host. */
     const char *end = s;
