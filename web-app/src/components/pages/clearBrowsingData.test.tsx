@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@/i18n/config';
+import HistoryPage from './HistoryPage';
+import PasswordsPage from './PasswordsPage';
 import PrivacyPage from './PrivacyPage';
 import SettingsPage from './SettingsPage';
-import { db } from '@/utils/database';
+import { db, historyDB, passwordDB } from '@/utils/database';
+import { clearBrowsingData } from '@/utils/browsingData';
 import { useBrowserStore } from '@/store/browserStore';
 
 const initial = useBrowserStore.getState();
@@ -15,8 +18,9 @@ beforeEach(() => {
   store().setActiveTab(store().tabs[0].id);
 });
 
-const TABLES = ['history', 'cookies', 'passwords', 'searchSuggestions', 'sitePermissions'] as const;
+const TABLES = ['history', 'passwords'] as const;
 const cleared = () => TABLES.filter(name => vi.mocked(db[name].clear).mock.calls.length > 0);
+const ALL_CLEARED = { type: 'success', message: 'History, cache and passwords cleared' };
 const deleteCache = vi.fn(async () => true);
 
 beforeEach(() => {
@@ -43,7 +47,7 @@ describe('clearing browsing data', () => {
   it('deletes everything from the privacy page', async () => {
     render(<PrivacyPage />);
     fireEvent.click(screen.getByText('Clear All Browsing Data'));
-    await waitFor(() => expect(store().toasts).toHaveLength(1));
+    await waitFor(() => expect(store().toasts).toMatchObject([ALL_CLEARED]));
     expect(cleared()).toEqual([...TABLES]);
     expect(store().recentlyClosed).toEqual([]);
     // The precache is the app itself, not browsing data
@@ -54,8 +58,60 @@ describe('clearing browsing data', () => {
     render(<SettingsPage />);
     fireEvent.click(screen.getByText('Privacy & Security'));
     fireEvent.click(screen.getByText('Clear All Browsing Data'));
-    await waitFor(() => expect(store().toasts).toHaveLength(1));
+    await waitFor(() => expect(store().toasts).toMatchObject([ALL_CLEARED]));
     expect(cleared()).toEqual([...TABLES]);
+    expect(deleteCache.mock.calls).toEqual([['google-fonts-cache']]);
+  });
+
+  it.each([['privacy page', PrivacyPage], ['settings', SettingsPage]])('reports a cache that cannot be deleted (%s)', async (_, Page) => {
+    deleteCache.mockRejectedValueOnce(new Error('blocked'));
+    render(<Page />);
+    if (Page === SettingsPage) fireEvent.click(screen.getByText('Privacy & Security'));
+    fireEvent.click(screen.getByText('Clear All Browsing Data'));
+    await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'error' }]));
+    expect(cleared()).toEqual([...TABLES]);
+  });
+
+  // A page cannot delete what the browser around it keeps, so it must not say that it did
+  it('offers only what eBrowser keeps, and says where the rest is', () => {
+    render(<PrivacyPage />);
+    const buttons = screen.getAllByRole('button').map(b => b.textContent?.trim()).filter(text => text?.startsWith('Clear'));
+    expect(buttons).toEqual(['Clear History', 'Clear Cache', 'Clear Passwords', 'Clear All Browsing Data']);
+    expect(screen.getByText(/^Cookies, form data and site permissions are kept by the browser/)).toBeTruthy();
+  });
+
+  it('empties a history page that is open in another tab', async () => {
+    const entry = { id: 1, url: 'https://a.example', title: 'Page A', visitedAt: new Date(), visitCount: 1 };
+    vi.spyOn(historyDB, 'getRecent').mockResolvedValue([entry]);
+    render(<HistoryPage />);
+    await screen.findByText('Page A');
+    await act(() => clearBrowsingData(['Passwords']));
+    expect(screen.queryByText('Page A')).not.toBeNull();
+    await act(() => clearBrowsingData(['History']));
+    expect(screen.queryByText('Page A')).toBeNull();
+  });
+
+  it('empties an unlocked passwords page that is open in another tab', async () => {
+    const entry = { id: 1, url: 'https://a.example', username: 'ann', encryptedPassword: 'x', createdAt: new Date(), updatedAt: new Date() };
+    vi.spyOn(passwordDB, 'getAll').mockResolvedValue([entry]);
+    render(<PasswordsPage />);
+    fireEvent.change(screen.getByPlaceholderText('Enter PIN'), { target: { value: '0000' } });
+    fireEvent.click(screen.getByText('Unlock Vault'));
+    await screen.findByText('ann');
+    await act(() => clearBrowsingData(['History']));
+    expect(screen.queryByText('ann')).not.toBeNull();
+    await act(() => clearBrowsingData(['Passwords']));
+    expect(screen.queryByText('ann')).toBeNull();
+  });
+
+  it('keeps a page as it is when the deletion fails', async () => {
+    const entry = { id: 1, url: 'https://a.example', title: 'Page A', visitedAt: new Date(), visitCount: 1 };
+    vi.spyOn(historyDB, 'getRecent').mockResolvedValue([entry]);
+    vi.mocked(db.history.clear).mockRejectedValue(new Error('blocked'));
+    render(<HistoryPage />);
+    await screen.findByText('Page A');
+    await act(() => clearBrowsingData(['History']).catch(() => {}));
+    expect(screen.queryByText('Page A')).not.toBeNull();
   });
 
   it('deletes nothing when the question is answered with no', () => {

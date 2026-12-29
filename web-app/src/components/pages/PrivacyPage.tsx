@@ -3,7 +3,7 @@ import { Shield, ShieldCheck, ShieldAlert, Eye, EyeOff, Lock, Globe, Fingerprint
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useBrowserStore } from '@/store/browserStore';
-import { BROWSING_DATA, clearBrowsingData, type BrowsingData } from '@/utils/browsingData';
+import { ALL_BROWSING_DATA, BROWSING_DATA, NOT_CLEARED, clearBrowsingData, type BrowsingData } from '@/utils/browsingData';
 
 export default function PrivacyPage() {
   const { t } = useTranslation();
@@ -137,12 +137,13 @@ export default function PrivacyPage() {
           ))}
         </div>
         <button
-          onClick={() => handleClear('All browsing data')}
+          onClick={() => handleClear(ALL_BROWSING_DATA)}
           className="btn-danger w-full mt-3 gap-2"
         >
           <Trash2 size={14} />
           Clear All Browsing Data
         </button>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">{NOT_CLEARED}</p>
       </div>
     </div>
   );

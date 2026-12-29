@@ -8,7 +8,7 @@ import {
 import { useBrowserStore, type Settings as SettingsType } from '@/store/browserStore';
 import { SUPPORTED_LANGUAGES } from '@/i18n/config';
 import i18n from '@/i18n/config';
-import { clearBrowsingData } from '@/utils/browsingData';
+import { ALL_BROWSING_DATA, NOT_CLEARED, clearBrowsingData } from '@/utils/browsingData';
 
 type Section = 'general' | 'appearance' | 'privacy' | 'search' | 'downloads' | 'languages' | 'accessibility' | 'advanced' | 'about';
 
@@ -238,12 +238,12 @@ export default function SettingsPage() {
             <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
               <button
                 onClick={async () => {
-                  if (!confirm('Clear all browsing data? This cannot be undone.')) return;
+                  if (!confirm(`Clear ${ALL_BROWSING_DATA.toLowerCase()}? This cannot be undone.`)) return;
                   try {
                     await clearBrowsingData();
-                    addToast({ type: 'success', message: 'Browsing data cleared' });
+                    addToast({ type: 'success', message: `${ALL_BROWSING_DATA} cleared` });
                   } catch {
-                    addToast({ type: 'error', message: 'Browsing data could not be cleared' });
+                    addToast({ type: 'error', message: `${ALL_BROWSING_DATA} could not be cleared` });
                   }
                 }}
                 className="btn-danger gap-2"
@@ -251,6 +251,7 @@ export default function SettingsPage() {
                 <Trash2 size={14} />
                 Clear All Browsing Data
               </button>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">{NOT_CLEARED}</p>
             </div>
           </SettingsSection>
         )}
