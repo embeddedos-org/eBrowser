@@ -55,6 +55,33 @@ TEST(test_tls_set_hostname) {
     eb_tls_free(&ctx);
 }
 
+TEST(test_session_cache_full) {
+    eb_tls_session_t s = {0}, out;
+    char host[32];
+    s.valid = true;
+    for (int i = 0; i < 16; i++) {
+        snprintf(host, sizeof(host), "full%d.com", i);
+        eb_tls_session_invalidate(host);
+        strcpy(s.hostname, host);
+        eb_tls_session_save(&s);
+    }
+    strcpy(s.hostname, "full0.com");
+    s.master_secret[0] = 7;
+    ASSERT(eb_tls_session_save(&s) == 0);
+    ASSERT(eb_tls_session_load("full0.com", &out) == 0);
+    ASSERT(out.master_secret[0] == 7);
+    strcpy(s.hostname, "another.com");
+    ASSERT(eb_tls_session_save(&s) == -1);
+    eb_tls_session_invalidate("full1.com");
+    ASSERT(eb_tls_session_save(&s) == 0);
+    ASSERT(eb_tls_session_load("another.com", &out) == 0);
+    for (int i = 0; i < 16; i++) {
+        snprintf(host, sizeof(host), "full%d.com", i);
+        eb_tls_session_invalidate(host);
+    }
+    eb_tls_session_invalidate("another.com");
+}
+
 TEST(test_tls_handshake) {
     eb_tls_ctx_t ctx;
     eb_tls_init(&ctx, NULL);
@@ -247,6 +274,7 @@ int main(void) {
     printf("=== TLS Tests ===\n");
     RUN(test_config_default); RUN(test_tls_init); RUN(test_tls_init_with_config);
     RUN(test_tls_set_hostname); RUN(test_tls_handshake); RUN(test_tls_close); RUN(test_tls_free);
+    RUN(test_session_cache_full);
     RUN(test_cert_hostname_exact); RUN(test_cert_hostname_wildcard); RUN(test_cert_hostname_null);
     RUN(test_cert_check_expiry); RUN(test_cert_validate_empty_chain);
     RUN(test_cert_validate_hostname_mismatch); RUN(test_cert_validate_self_signed);

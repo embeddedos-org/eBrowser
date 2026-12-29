@@ -52,6 +52,16 @@ static void test_digits_only_label(void) {
     expect("1:0", SEARCH "1%3A0");
 }
 
+static void test_brackets(void) {
+    printf("only an IPv6 literal in brackets is a host\n");
+    expect("[todo]", SEARCH "%5Btodo%5D");
+    expect("[solved]printf", SEARCH "%5Bsolved%5Dprintf");
+    expect("[", SEARCH "%5B");
+    expect("[2001:db8::1]/x", "https://[2001:db8::1]/x");
+    expect("[::1]", "https://[::1]");
+    expect("[::ffff:10.0.0.1]:81", "https://[::ffff:10.0.0.1]:81");
+}
+
 static void test_scheme_names(void) {
     printf("scheme names followed by digits stay searches\n");
     expect("tel:123", SEARCH "tel%3A123");
@@ -77,13 +87,30 @@ static void test_existing_behaviour(void) {
     expect("what is this", SEARCH "what+is+this");
 }
 
+static void test_too_long_input_fails(void) {
+    printf("input that does not fit is an error, not a shorter address\n");
+    char out[32], big[3000];
+    s_fail += eb_omnibox_normalize("https://example.com/account/12345", out, sizeof(out), SEARCH);
+    s_fail += eb_omnibox_normalize("a search with many words", out, sizeof(out), SEARCH);
+    memset(big, 'a', sizeof(big) - 1);
+    big[sizeof(big) - 1] = '\0';
+    memcpy(big, "https://", 8);
+    static char large[4096];
+    s_fail += eb_omnibox_normalize(big, large, sizeof(large), SEARCH);
+    s_pass += 3;
+    if (s_fail) printf("  FAIL: a cut-off result was returned\n");
+    expect("https://example.com/account/12345", "https://example.com/account/12345");
+}
+
 int main(void) {
     printf("=== omnibox tests ===\n");
     test_host_port_without_dot();
     test_not_a_host_port();
     test_digits_only_label();
+    test_brackets();
     test_scheme_names();
     test_existing_behaviour();
+    test_too_long_input_fails();
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }
