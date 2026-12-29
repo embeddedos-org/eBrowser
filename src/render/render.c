@@ -19,6 +19,15 @@ void eb_render_clear(eb_render_target_t *rt, eb_color_t bg) {
     lv_canvas_fill_bg(rt->canvas, c, LV_OPA_COVER);
 }
 
+/* Fill the w x h pixels whose top left corner is (x, y). LVGL areas include
+ * their last row and column, so the far corner is at +w-1, +h-1. */
+static void fill_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc,
+                      int x, int y, int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    lv_area_t area = {x, y, x + w - 1, y + h - 1};
+    lv_draw_rect(layer, dsc, &area);
+}
+
 static void paint_box(eb_render_target_t *rt, const eb_layout_box_t *box) {
     if (!rt || !box) return;
 
@@ -32,8 +41,7 @@ static void paint_box(eb_render_target_t *rt, const eb_layout_box_t *box) {
                                            box->style.background_color.b);
         rect_dsc.bg_opa = box->style.background_color.a;
         rect_dsc.radius = 0;
-        lv_area_t area = {box->x, box->y, box->x + box->width, box->y + box->height};
-        lv_draw_rect(&layer, &rect_dsc, &area);
+        fill_rect(&layer, &rect_dsc, box->x, box->y, box->width, box->height);
         lv_canvas_finish_layer(rt->canvas, &layer);
     }
 
@@ -59,14 +67,10 @@ static void paint_box(eb_render_target_t *rt, const eb_layout_box_t *box) {
                                              box->style.border_color.b);
         border_dsc.bg_opa = LV_OPA_COVER;
         int bw = box->style.border_width;
-        lv_area_t top = {box->x, box->y, box->x + box->width, box->y + bw};
-        lv_draw_rect(&layer, &border_dsc, &top);
-        lv_area_t bottom = {box->x, box->y + box->height - bw, box->x + box->width, box->y + box->height};
-        lv_draw_rect(&layer, &border_dsc, &bottom);
-        lv_area_t left_side = {box->x, box->y, box->x + bw, box->y + box->height};
-        lv_draw_rect(&layer, &border_dsc, &left_side);
-        lv_area_t right_side = {box->x + box->width - bw, box->y, box->x + box->width, box->y + box->height};
-        lv_draw_rect(&layer, &border_dsc, &right_side);
+        fill_rect(&layer, &border_dsc, box->x, box->y, box->width, bw);
+        fill_rect(&layer, &border_dsc, box->x, box->y + box->height - bw, box->width, bw);
+        fill_rect(&layer, &border_dsc, box->x, box->y, bw, box->height);
+        fill_rect(&layer, &border_dsc, box->x + box->width - bw, box->y, bw, box->height);
         lv_canvas_finish_layer(rt->canvas, &layer);
     }
 
