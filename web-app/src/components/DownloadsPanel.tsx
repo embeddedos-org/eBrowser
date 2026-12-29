@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X, CheckCircle, AlertCircle, FolderOpen } from 'lucide-react';
+import { Download, X, CheckCircle, AlertCircle, FolderOpen, Pause, Ban } from 'lucide-react';
 import { useBrowserStore } from '@/store/browserStore';
 import { downloadDB, type DownloadItem } from '@/utils/database';
 import { getReadableFileSize } from '@/utils/url';
@@ -41,12 +41,18 @@ export default function DownloadsPanel() {
                 <CheckCircle size={14} className="text-green-500 flex-shrink-0" />
               ) : item.status === 'failed' ? (
                 <AlertCircle size={14} className="text-red-500 flex-shrink-0" />
+              ) : item.status === 'paused' ? (
+                <Pause size={14} className="text-yellow-500 flex-shrink-0" />
+              ) : item.status === 'cancelled' ? (
+                <Ban size={14} className="text-gray-400 flex-shrink-0" />
+              ) : item.status === 'pending' ? (
+                <Download size={14} className="text-gray-400 flex-shrink-0" />
               ) : (
                 <div className="w-3.5 h-3.5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin flex-shrink-0" />
               )}
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">{item.filename}</div>
-                {item.size && <div className="text-xs text-gray-400">{getReadableFileSize(item.size)}</div>}
+                {item.size !== undefined && <div className="text-xs text-gray-400">{getReadableFileSize(item.size)}</div>}
               </div>
               {item.status === 'completed' && (
                 <button className="icon-btn w-5 h-5 flex-shrink-0" title="Open folder">
