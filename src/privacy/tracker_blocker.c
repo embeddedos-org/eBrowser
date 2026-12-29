@@ -136,6 +136,39 @@ int eb_tb_load_filterlist(eb_tracker_blocker_t *tb, const char *path) {
     fclose(fp); return n;
 }
 
+/* The registrable part of the host in url (which may be a bare host): the last
+ * two labels, or three under a two-letter domain with a short second label, as
+ * in example.co.uk. This is an estimate; an exact answer needs the public
+ * suffix list. */
+static const char *site_of(const char *url, size_t *len) {
+    const char *host = strstr(url, "://");
+    host = host ? host + 3 : url;
+    size_t n = strcspn(host, "/?#");
+    for (size_t i = n; i > 0; i--)
+        if (host[i-1] == '@') { host += i; n -= i; break; }
+    for (size_t i = 0; i < n && host[0] != '['; i++) if (host[i] == ':') n = i;
+    if (n > 0 && host[0] != '[' && !isdigit((unsigned char)host[n-1])) { /* not an IP address */
+        size_t start = n, end = n, prev = 0;
+        int want = 2;
+        for (int label = 1; start > 0 && label <= want; label++) {
+            end = start > 0 && label > 1 ? start - 1 : start;
+            start = end;
+            while (start > 0 && host[start-1] != '.') start--;
+            if (label == 2 && prev == 2 && end - start <= 3) want = 3;
+            prev = end - start;
+        }
+        host += start; n -= start;
+    }
+    *len = n;
+    return host;
+}
+
+static bool is_third_party(const char *url, const char *page) {
+    size_t a, b;
+    const char *site = site_of(url, &a), *own = site_of(page, &b);
+    return a != b || strncasecmp(site, own, a) != 0;
+}
+
 bool eb_tb_should_block(eb_tracker_blocker_t *tb, const char *url,
                          const char *page, eb_tb_resource_t type) {
     if (!tb || !tb->enabled || !url) return false;
@@ -145,6 +178,8 @@ bool eb_tb_should_block(eb_tracker_blocker_t *tb, const char *url,
         eb_tb_filter_t *f = &tb->filters[i];
         if (!f->enabled || f->action != EB_TB_ALLOW) continue;
         if (!(f->resource_types & type)) continue;
+        if (page && (f->third_party_only || f->first_party_only) &&
+            is_third_party(url, page) != f->third_party_only) continue;
         if (pattern_match(f->pattern, url)) {
             tb->total_allowed++; return false;
         }
@@ -155,6 +190,8 @@ bool eb_tb_should_block(eb_tracker_blocker_t *tb, const char *url,
         eb_tb_filter_t *f = &tb->filters[i];
         if (!f->enabled || f->action != EB_TB_BLOCK) continue;
         if (!(f->resource_types & type)) continue;
+        if (page && (f->third_party_only || f->first_party_only) &&
+            is_third_party(url, page) != f->third_party_only) continue;
         /* Domain restriction */
         if (f->domain_include[0] && page) {
             if (!strcasestr(page, f->domain_include)) continue;

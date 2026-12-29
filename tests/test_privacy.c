@@ -75,6 +75,22 @@ TEST(test_clean_url_all_tracking) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_tb_party_options) {
+    static eb_tracker_blocker_t tb;
+    eb_tb_init(&tb);
+    ASSERT(eb_tb_add_custom_filter(&tb, "||social.test^$third-party"));
+    ASSERT(eb_tb_add_custom_filter(&tb, "||own.test^$first-party"));
+    ASSERT(eb_tb_add_custom_filter(&tb, "||shop.co.uk^$third-party"));
+    ASSERT(!eb_tb_should_block(&tb, "https://social.test/app.js", "https://social.test/", EB_TB_RES_SCRIPT));
+    ASSERT(!eb_tb_should_block(&tb, "https://cdn.social.test/app.js", "https://www.social.test/", EB_TB_RES_SCRIPT));
+    ASSERT(!eb_tb_should_block(&tb, "https://social.test/app.js", "www.social.test", EB_TB_RES_SCRIPT));
+    ASSERT(eb_tb_should_block(&tb, "https://social.test/app.js", "https://news.test/", EB_TB_RES_SCRIPT));
+    ASSERT(eb_tb_should_block(&tb, "https://own.test/log", "https://www.own.test/", EB_TB_RES_XHR));
+    ASSERT(!eb_tb_should_block(&tb, "https://own.test/log", "https://news.test/", EB_TB_RES_XHR));
+    ASSERT(eb_tb_should_block(&tb, "https://shop.co.uk/a", "https://news.co.uk/", EB_TB_RES_IMAGE));
+    ASSERT(!eb_tb_should_block(&tb, "https://shop.co.uk/a", "https://www.shop.co.uk/", EB_TB_RES_IMAGE));
+}
+
 TEST(test_cookie_policy_block_third_party) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -365,6 +381,7 @@ int main(void) {
     RUN(test_clean_url_all_tracking);
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
+    RUN(test_tb_party_options);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
