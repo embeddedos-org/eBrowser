@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { historyDB, type HistoryEntry } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
-import { useBrowsingDataCleared } from '@/utils/browsingData';
+import { clearBrowsingData, useBrowsingDataCleared } from '@/utils/browsingData';
 import { format, isToday, isYesterday, isThisWeek } from 'date-fns';
 
 export default function HistoryPage() {
@@ -33,8 +33,8 @@ export default function HistoryPage() {
 
   const handleClearAll = async () => {
     if (confirm('Clear all browsing history?')) {
-      await historyDB.clear();
-      setHistory([]);
+      const result = await clearBrowsingData(['History']);
+      if (result.type === 'error') store.addToast(result);
     }
   };
 

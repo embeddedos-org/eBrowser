@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@/i18n/config';
+import Sidebar from '../Sidebar';
 import HistoryPage from './HistoryPage';
+import NewTabPage from './NewTabPage';
 import PasswordsPage from './PasswordsPage';
 import PrivacyPage from './PrivacyPage';
 import SettingsPage from './SettingsPage';
@@ -68,7 +70,9 @@ describe('clearing browsing data', () => {
     render(<Page />);
     if (Page === SettingsPage) fireEvent.click(screen.getByText('Privacy & Security'));
     fireEvent.click(screen.getByText('Clear All Browsing Data'));
-    await waitFor(() => expect(store().toasts).toMatchObject([{ type: 'error' }]));
+    await waitFor(() => expect(store().toasts).toMatchObject([
+      { type: 'error', message: 'Cache could not be cleared. History and passwords cleared.' },
+    ]));
     expect(cleared()).toEqual([...TABLES]);
   });
 
@@ -80,14 +84,47 @@ describe('clearing browsing data', () => {
     expect(screen.getByText(/^Cookies, form data and site permissions are kept by the browser/)).toBeTruthy();
   });
 
+  it('says that nothing was cleared when all of it failed', async () => {
+    deleteCache.mockRejectedValueOnce(new Error('blocked'));
+    for (const name of TABLES) vi.mocked(db[name].clear).mockRejectedValue(new Error('blocked'));
+    render(<PrivacyPage />);
+    fireEvent.click(screen.getByText('Clear All Browsing Data'));
+    await waitFor(() => expect(store().toasts).toMatchObject([
+      { type: 'error', message: 'History, cache and passwords could not be cleared' },
+    ]));
+  });
+
+  it.each([['new tab page', NewTabPage], ['sidebar', Sidebar]])('empties the history on an open %s', async (_, View) => {
+    const entry = { id: 1, url: 'https://a.example/x', title: 'Page A', visitedAt: new Date(), visitCount: 1 };
+    vi.spyOn(historyDB, 'getRecent').mockResolvedValue([entry]);
+    store().setSidebarPanel('history');
+    render(<View />);
+    await screen.findByText('Page A');
+    await act(async () => { await clearBrowsingData(['Passwords']); });
+    expect(screen.queryByText('Page A')).not.toBeNull();
+    await act(async () => { await clearBrowsingData(['History']); });
+    expect(screen.queryByText('Page A')).toBeNull();
+  });
+
+  it('empties the sidebar when the history page clears the history', async () => {
+    const entry = { id: 1, url: 'https://a.example/x', title: 'Page A', visitedAt: new Date(), visitCount: 1 };
+    vi.spyOn(historyDB, 'getRecent').mockResolvedValue([entry]);
+    store().setSidebarPanel('history');
+    render(<><Sidebar /><HistoryPage /></>);
+    await waitFor(() => expect(screen.getAllByText('Page A')).toHaveLength(2));
+    fireEvent.click(screen.getByText('Clear History'));
+    await waitFor(() => expect(screen.queryByText('Page A')).toBeNull());
+    expect(cleared()).toEqual(['history']);
+  });
+
   it('empties a history page that is open in another tab', async () => {
     const entry = { id: 1, url: 'https://a.example', title: 'Page A', visitedAt: new Date(), visitCount: 1 };
     vi.spyOn(historyDB, 'getRecent').mockResolvedValue([entry]);
     render(<HistoryPage />);
     await screen.findByText('Page A');
-    await act(() => clearBrowsingData(['Passwords']));
+    await act(async () => { await clearBrowsingData(['Passwords']); });
     expect(screen.queryByText('Page A')).not.toBeNull();
-    await act(() => clearBrowsingData(['History']));
+    await act(async () => { await clearBrowsingData(['History']); });
     expect(screen.queryByText('Page A')).toBeNull();
   });
 
@@ -98,9 +135,9 @@ describe('clearing browsing data', () => {
     fireEvent.change(screen.getByPlaceholderText('Enter PIN'), { target: { value: '0000' } });
     fireEvent.click(screen.getByText('Unlock Vault'));
     await screen.findByText('ann');
-    await act(() => clearBrowsingData(['History']));
+    await act(async () => { await clearBrowsingData(['History']); });
     expect(screen.queryByText('ann')).not.toBeNull();
-    await act(() => clearBrowsingData(['Passwords']));
+    await act(async () => { await clearBrowsingData(['Passwords']); });
     expect(screen.queryByText('ann')).toBeNull();
   });
 
@@ -110,7 +147,7 @@ describe('clearing browsing data', () => {
     vi.mocked(db.history.clear).mockRejectedValue(new Error('blocked'));
     render(<HistoryPage />);
     await screen.findByText('Page A');
-    await act(() => clearBrowsingData(['History']).catch(() => {}));
+    await act(async () => { await clearBrowsingData(['History']); });
     expect(screen.queryByText('Page A')).not.toBeNull();
   });
 

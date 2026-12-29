@@ -8,7 +8,7 @@ import {
 import { useBrowserStore, type Settings as SettingsType } from '@/store/browserStore';
 import { SUPPORTED_LANGUAGES } from '@/i18n/config';
 import i18n from '@/i18n/config';
-import { ALL_BROWSING_DATA, NOT_CLEARED, clearBrowsingData } from '@/utils/browsingData';
+import { BROWSING_DATA, NOT_CLEARED, clearBrowsingData, listBrowsingData } from '@/utils/browsingData';
 
 type Section = 'general' | 'appearance' | 'privacy' | 'search' | 'downloads' | 'languages' | 'accessibility' | 'advanced' | 'about';
 
@@ -238,13 +238,8 @@ export default function SettingsPage() {
             <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
               <button
                 onClick={async () => {
-                  if (!confirm(`Clear ${ALL_BROWSING_DATA.toLowerCase()}? This cannot be undone.`)) return;
-                  try {
-                    await clearBrowsingData();
-                    addToast({ type: 'success', message: `${ALL_BROWSING_DATA} cleared` });
-                  } catch {
-                    addToast({ type: 'error', message: `${ALL_BROWSING_DATA} could not be cleared` });
-                  }
+                  if (!confirm(`Clear ${listBrowsingData(BROWSING_DATA).toLowerCase()}? This cannot be undone.`)) return;
+                  addToast(await clearBrowsingData());
                 }}
                 className="btn-danger gap-2"
               >
