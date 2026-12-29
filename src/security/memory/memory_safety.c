@@ -1,10 +1,28 @@
 // SPDX-License-Identifier: MIT
 #include "eBrowser/memory_safety.h"
 #include "eBrowser/compat.h"
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+
+/* Space in front of a block. It keeps the block aligned like malloc() does; the
+ * canary is in its last bytes, directly before the block. */
+#define MEM_HEAD 16
+
+/* The canary behind a block is at an unaligned address when the block size is
+ * not a multiple of 4, so it is copied and not accessed through a uint32_t *. */
+static void canary_put(void *at) {
+    const uint32_t v = EB_MEM_CANARY;
+    memcpy(at, &v, sizeof(v));
+}
+
+static bool canary_ok(const void *at) {
+    uint32_t v;
+    memcpy(&v, at, sizeof(v));
+    return v == EB_MEM_CANARY;
+}
 
 static uint64_t mem_now(void) {
     struct timespec ts;
@@ -31,22 +49,46 @@ static eb_alloc_info_t *find_alloc(eb_mem_safety_t *ctx, const void *ptr) {
     return NULL;
 }
 
+static bool in_quarantine(const eb_mem_safety_t *ctx, const void *ptr) {
+    for (int i = 0; i < ctx->quar_count; i++)
+        if (ctx->quarantine[i].ptr == ptr) return true;
+    return false;
+}
+
+/* The record for a new allocation at ptr. When malloc() returns an address
+ * again, its old record is taken: with two records, a later free would find the
+ * freed one and report a double free. When the table is full, the oldest freed
+ * record whose memory has been given back is taken. */
+static eb_alloc_info_t *take_record(eb_mem_safety_t *ctx, const void *ptr) {
+    eb_alloc_info_t *info = find_alloc(ctx, ptr);
+    if (info) return info;
+    if (ctx->alloc_count < EB_MEM_MAX_ALLOCS) return &ctx->allocs[ctx->alloc_count++];
+    for (int i = 0; i < ctx->alloc_count; i++) {
+        eb_alloc_info_t *a = &ctx->allocs[i];
+        if (a->freed && (!info || a->id < info->id) && !in_quarantine(ctx, a->ptr)) info = a;
+    }
+    return info;
+}
+
 void *eb_mem_alloc(eb_mem_safety_t *ctx, size_t size,
                    const char *file, int line, const char *func) {
     if (!ctx || size == 0) return NULL;
     if (ctx->total_alloc + size > ctx->limit) return NULL;
-    if (ctx->alloc_count >= EB_MEM_MAX_ALLOCS) return NULL;
 
-    size_t total = sizeof(uint32_t) + size + sizeof(uint32_t);
+    /* The space around the block must not wrap the size: malloc() would return a
+     * tiny block and the canaries would be written outside it. */
+    if (size > SIZE_MAX - MEM_HEAD - sizeof(uint32_t)) return NULL;
+    size_t total = MEM_HEAD + size + sizeof(uint32_t);
     uint8_t *raw = (uint8_t *)malloc(total);
     if (!raw) return NULL;
     memset(raw, EB_MEM_UNINIT_FILL, total);
 
-    *(uint32_t *)raw = EB_MEM_CANARY;
-    *(uint32_t *)(raw + sizeof(uint32_t) + size) = EB_MEM_CANARY;
-    void *user = raw + sizeof(uint32_t);
+    canary_put(raw + MEM_HEAD - sizeof(uint32_t));
+    canary_put(raw + MEM_HEAD + size);
+    void *user = raw + MEM_HEAD;
 
-    eb_alloc_info_t *info = &ctx->allocs[ctx->alloc_count++];
+    eb_alloc_info_t *info = take_record(ctx, user);
+    if (!info) { free(raw); return NULL; }
     info->ptr = user; info->size = total; info->requested = size;
     info->canary_head = info->canary_tail = EB_MEM_CANARY;
     info->file = file; info->line = line; info->func = func;
@@ -87,9 +129,9 @@ void eb_mem_free(eb_mem_safety_t *ctx, void *ptr,
         fprintf(stderr, "[MEM] DOUBLE-FREE at %s:%d\n", file, line);
         ctx->double_frees++; return;
     }
-    uint8_t *raw = (uint8_t *)ptr - sizeof(uint32_t);
-    if (*(uint32_t *)raw != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
-    if (*(uint32_t *)((uint8_t *)ptr + info->requested) != EB_MEM_CANARY) { ctx->overflows++; fprintf(stderr, "[MEM] OVERFLOW at %s:%d\n", file, line); }
+    uint8_t *raw = (uint8_t *)ptr - MEM_HEAD;
+    if (!canary_ok((uint8_t *)ptr - sizeof(uint32_t))) { ctx->overflows++; fprintf(stderr, "[MEM] UNDERFLOW at %s:%d\n", file, line); }
+    if (!canary_ok((uint8_t *)ptr + info->requested)) { ctx->overflows++; fprintf(stderr, "[MEM] OVERFLOW at %s:%d\n", file, line); }
     if (ctx->zero_on_free) memset(ptr, 0, info->requested);
     memset(ptr, EB_MEM_FREED_FILL, info->requested);
     info->freed = true; info->file = file; info->line = line; info->func = func;
@@ -98,7 +140,7 @@ void eb_mem_free(eb_mem_safety_t *ctx, void *ptr,
 
     if (ctx->quarantine_on && ctx->quar_count < EB_MEM_MAX_QUARANTINE) {
         eb_quarantine_entry_t *q = &ctx->quarantine[ctx->quar_head];
-        if (q->ptr) free((uint8_t *)q->ptr - sizeof(uint32_t));
+        if (q->ptr) free((uint8_t *)q->ptr - MEM_HEAD);
         q->ptr = ptr; q->size = info->size; q->freed_at = mem_now();
         ctx->quar_head = (ctx->quar_head + 1) % EB_MEM_MAX_QUARANTINE;
         if (ctx->quar_count < EB_MEM_MAX_QUARANTINE) ctx->quar_count++;
@@ -117,7 +159,7 @@ char *eb_mem_strdup(eb_mem_safety_t *ctx, const char *str,
 }
 
 bool eb_mem_pool_create(eb_mem_safety_t *ctx, size_t bsz, size_t count) {
-    if (!ctx || ctx->pool_count >= EB_MEM_MAX_POOLS) return false;
+    if (!ctx || bsz == 0 || count == 0 || ctx->pool_count >= EB_MEM_MAX_POOLS) return false;
     eb_mem_pool_t *p = &ctx->pools[ctx->pool_count];
     p->block_size = bsz; p->block_count = count; p->used = 0;
     p->buffer = (uint8_t *)calloc(count, bsz);
@@ -153,9 +195,8 @@ bool eb_mem_check_canaries(eb_mem_safety_t *ctx) {
     for (int i = 0; i < ctx->alloc_count; i++) {
         eb_alloc_info_t *a = &ctx->allocs[i];
         if (a->freed) continue;
-        uint8_t *raw = (uint8_t *)a->ptr - sizeof(uint32_t);
-        if (*(uint32_t *)raw != EB_MEM_CANARY) { ok = false; ctx->overflows++; }
-        if (*(uint32_t *)((uint8_t *)a->ptr + a->requested) != EB_MEM_CANARY) { ok = false; ctx->overflows++; }
+        if (!canary_ok((uint8_t *)a->ptr - sizeof(uint32_t))) { ok = false; ctx->overflows++; }
+        if (!canary_ok((uint8_t *)a->ptr + a->requested)) { ok = false; ctx->overflows++; }
     }
     return ok;
 }
@@ -191,7 +232,7 @@ bool eb_mem_is_valid(const eb_mem_safety_t *ctx, const void *ptr) {
 void eb_mem_safety_destroy(eb_mem_safety_t *ctx) {
     if (!ctx) return;
     for (int i = 0; i < ctx->quar_count; i++)
-        if (ctx->quarantine[i].ptr) free((uint8_t *)ctx->quarantine[i].ptr - sizeof(uint32_t));
+        if (ctx->quarantine[i].ptr) free((uint8_t *)ctx->quarantine[i].ptr - MEM_HEAD);
     for (int i = 0; i < ctx->pool_count; i++) eb_mem_pool_destroy(&ctx->pools[i]);
     eb_mem_detect_leaks(ctx);
     memset(ctx, 0, sizeof(*ctx));
