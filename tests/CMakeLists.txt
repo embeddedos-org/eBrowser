@@ -20,6 +20,10 @@ add_executable(test_layout_flex test_layout_flex.c)
 target_link_libraries(test_layout_flex PRIVATE eBrowser_engine)
 add_test(NAME test_layout_flex COMMAND test_layout_flex)
 
+add_executable(test_dns_cache_type test_dns_cache_type.c)
+target_link_libraries(test_dns_cache_type PRIVATE eb_dns_security)
+add_test(NAME test_dns_cache_type COMMAND test_dns_cache_type)
+
 # The painter draws through LVGL, so its test needs the rendering backend.
 if(TARGET eBrowser_render)
     add_executable(test_render test_render.c)
@@ -92,6 +96,10 @@ add_test(NAME test_firewall COMMAND test_firewall)
 add_executable(test_anti_fingerprint test_anti_fingerprint.c)
 target_link_libraries(test_anti_fingerprint PRIVATE eb_anti_fingerprint m)
 add_test(NAME test_anti_fingerprint COMMAND test_anti_fingerprint)
+
+add_executable(test_dns_cache_replace test_dns_cache_replace.c)
+target_link_libraries(test_dns_cache_replace PRIVATE eb_dns_security)
+add_test(NAME test_dns_cache_replace COMMAND test_dns_cache_replace)
 
 add_executable(test_extension test_extension.c)
 target_link_libraries(test_extension PRIVATE eb_extensions)
