@@ -55,11 +55,72 @@ TEST(test_explicit_filename_is_kept) {
     ASSERT(strcmp(eb_dl_get(&dm, id)->filename, "chosen.bin") == 0);
 }
 
+/* Fill every download slot; returns the ids in ids[0..max_concurrent-1]. */
+static void start_max(eb_download_mgr_t *dm, int *ids) {
+    eb_dl_init(dm, "/dl");
+    for (int i = 0; i < dm->max_concurrent; i++) {
+        char url[64];
+        snprintf(url, sizeof url, "https://example.com/f%d.bin", i);
+        ids[i] = eb_dl_start(dm, url, NULL);
+    }
+}
+
+TEST(test_resume_waits_for_a_free_slot) {
+    static eb_download_mgr_t dm;
+    int ids[8];
+    start_max(&dm, ids);
+    ASSERT(dm.active_count == dm.max_concurrent);
+    ASSERT(eb_dl_pause(&dm, ids[0]));
+    int extra = eb_dl_start(&dm, "https://example.com/extra.bin", NULL);
+    ASSERT(extra > 0);
+    /* All slots are taken again: the paused download must stay paused. */
+    ASSERT(!eb_dl_resume(&dm, ids[0]));
+    ASSERT(eb_dl_get(&dm, ids[0])->state == EB_DL_PAUSED);
+    ASSERT(dm.active_count == dm.max_concurrent);
+    /* Once a slot frees, it resumes. */
+    ASSERT(eb_dl_cancel(&dm, extra));
+    ASSERT(eb_dl_resume(&dm, ids[0]));
+    ASSERT(eb_dl_get(&dm, ids[0])->state == EB_DL_DOWNLOADING);
+    ASSERT(dm.active_count == dm.max_concurrent);
+}
+
+TEST(test_retry_waits_for_a_free_slot) {
+    static eb_download_mgr_t dm;
+    int ids[8];
+    start_max(&dm, ids);
+    /* A download fails, and its slot goes to a new one. */
+    eb_download_t *d = eb_dl_get(&dm, ids[1]);
+    d->state = EB_DL_FAILED; dm.active_count--;
+    int extra = eb_dl_start(&dm, "https://example.com/extra.bin", NULL);
+    ASSERT(extra > 0);
+    ASSERT(!eb_dl_retry(&dm, ids[1]));
+    ASSERT(d->state == EB_DL_FAILED);
+    ASSERT(d->retry_count == 0);
+    ASSERT(dm.active_count == dm.max_concurrent);
+    ASSERT(eb_dl_pause(&dm, extra));
+    ASSERT(eb_dl_retry(&dm, ids[1]));
+    ASSERT(d->state == EB_DL_DOWNLOADING);
+    ASSERT(d->retry_count == 1);
+    ASSERT(dm.active_count == dm.max_concurrent);
+}
+
+TEST(test_resume_with_a_free_slot_still_works) {
+    static eb_download_mgr_t dm;
+    eb_dl_init(&dm, "/dl");
+    int id = eb_dl_start(&dm, "https://example.com/a.bin", NULL);
+    ASSERT(eb_dl_pause(&dm, id));
+    ASSERT(dm.active_count == 0);
+    ASSERT(eb_dl_resume(&dm, id));
+    ASSERT(dm.active_count == 1);
+}
+
 int main(void) {
     printf("=== Download Tests ===\n");
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
     RUN(test_trailing_slash_falls_back_to_download); RUN(test_explicit_filename_is_kept);
+    RUN(test_resume_waits_for_a_free_slot); RUN(test_retry_waits_for_a_free_slot);
+    RUN(test_resume_with_a_free_slot_still_works);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
