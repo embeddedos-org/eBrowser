@@ -444,7 +444,8 @@ int eb_crypto_base64_decode(const char *b64, uint8_t *out, size_t out_max) {
             else if (c >= '0' && c <= '9') v = (uint8_t)(c - '0' + 52);
             else if (c == '+') v = 62;
             else if (c == '/') v = 63;
-            else v = 0;
+            else if (c == '=' && i + 4 == len && k >= 2 && b64[len-1] == '=') v = 0;
+            else return -1;
             n = (n << 6) | v;
         }
         if (j < out_len) out[j++] = (uint8_t)(n >> 16);
