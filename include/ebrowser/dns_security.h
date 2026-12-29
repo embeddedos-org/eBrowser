@@ -16,6 +16,7 @@ typedef enum { EB_DNS_A=1, EB_DNS_AAAA=28, EB_DNS_CNAME=5, EB_DNS_HTTPS=65 } eb_
 typedef struct {
     char name[EB_DNS_MAX_NAME]; char addrs[EB_DNS_MAX_ADDRS][64]; int addr_count;
     uint32_t ttl; uint64_t cached_at; bool dnssec_valid, is_cname; char cname[EB_DNS_MAX_NAME];
+    eb_dns_type_t type;   /* query this answers; 0 answers any type */
 } eb_dns_record_t;
 
 typedef struct { char doh_url[512]; char dot_host[256]; uint16_t dot_port; bool enabled; } eb_dns_server_t;

@@ -455,6 +455,54 @@ TEST(test_inline_unknown_color_value_is_ignored) {
     ASSERT(s.color.r == 0 && s.color.g == 128 && s.color.b == 0);
 }
 
+/* margin/padding with 2, 3 or 4 values: top, right, bottom, left as in CSS;
+ * a missing right copies top, a missing bottom copies top, a missing left
+ * copies right. */
+TEST(test_resolve_margin_shorthand_multi_value) {
+    const char *css =
+        ".two { margin: 10px 20px; }"
+        ".three { margin: 1px 2px 3px; }"
+        ".four { margin: 1px 2px 3px 4px; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "div", NULL, "two");
+    ASSERT(s.margin.top == 10 && s.margin.right == 20 && s.margin.bottom == 10 && s.margin.left == 20);
+    s = eb_css_resolve_style(&ss, "div", NULL, "three");
+    ASSERT(s.margin.top == 1 && s.margin.right == 2 && s.margin.bottom == 3 && s.margin.left == 2);
+    s = eb_css_resolve_style(&ss, "div", NULL, "four");
+    ASSERT(s.margin.top == 1 && s.margin.right == 2 && s.margin.bottom == 3 && s.margin.left == 4);
+}
+
+TEST(test_resolve_padding_shorthand_multi_value) {
+    const char *css =
+        ".two { padding: 4px 8px; }"
+        ".three { padding: 5px 6px 7px; }"
+        ".four { padding: 0 12px 24px 36px; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "div", NULL, "two");
+    ASSERT(s.padding.top == 4 && s.padding.right == 8 && s.padding.bottom == 4 && s.padding.left == 8);
+    s = eb_css_resolve_style(&ss, "div", NULL, "three");
+    ASSERT(s.padding.top == 5 && s.padding.right == 6 && s.padding.bottom == 7 && s.padding.left == 6);
+    s = eb_css_resolve_style(&ss, "div", NULL, "four");
+    ASSERT(s.padding.top == 0 && s.padding.right == 12 && s.padding.bottom == 24 && s.padding.left == 36);
+}
+
+TEST(test_inline_margin_padding_multi_value) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "margin: 0 auto; padding: 2px  6px");
+    ASSERT(s.margin.top == 0 && s.margin.right == 0 && s.margin.bottom == 0 && s.margin.left == 0);
+    ASSERT(s.padding.top == 2 && s.padding.right == 6 && s.padding.bottom == 2 && s.padding.left == 6);
+}
+
+TEST(test_margin_single_value_with_important) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "margin: 10px !important");
+    ASSERT(s.margin.top == 10 && s.margin.right == 10 && s.margin.bottom == 10 && s.margin.left == 10);
+}
+
 int main(void) {
     printf("=== CSS Parser Tests ===\n");
     RUN(test_hex_6digit);
@@ -496,6 +544,10 @@ int main(void) {
     RUN(test_resolve_margin_shorthand);
     RUN(test_resolve_padding_shorthand);
     RUN(test_resolve_individual_margins);
+    RUN(test_resolve_margin_shorthand_multi_value);
+    RUN(test_resolve_padding_shorthand_multi_value);
+    RUN(test_inline_margin_padding_multi_value);
+    RUN(test_margin_single_value_with_important);
     RUN(test_resolve_width_height);
     RUN(test_resolve_unmatched_selector);
     RUN(test_resolve_no_stylesheet);
