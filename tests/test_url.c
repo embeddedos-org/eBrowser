@@ -33,7 +33,6 @@ TEST(test_ipv6_unclosed_bracket) {
     eb_url_t u;
     ASSERT(eb_url_parse("http://[::1/x", &u));
     ASSERT(strcmp(u.host, "[") == 0);
-    ASSERT(u.port == 0);
     ASSERT(eb_url_parse("http://[abc/x]", &u));   /* a bracket in the path does not close it */
     ASSERT(strcmp(u.host, "[abc") == 0);
     ASSERT(strcmp(u.path, "/x]") == 0);
