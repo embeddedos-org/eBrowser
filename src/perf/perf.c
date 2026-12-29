@@ -159,7 +159,9 @@ bool eb_cache_put(eb_lru_cache_t *c, const char *key, const void *val, size_t sz
             n->value = malloc(sz); if (!n->value) return false;
             memcpy(n->value, val, sz);
             n->value_size = sz; n->ttl_sec = ttl;
-            n->last_access = perf_now_us();
+            /* A new value starts a new TTL, as a new entry does: keeping the
+             * old creation time counted the new TTL from the first put. */
+            n->created = n->last_access = perf_now_us();
             c->current_bytes += sz;
             cache_detach(c, n); cache_push_front(c, n);
             return true;
