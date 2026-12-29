@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import {
   ChevronLeft, ChevronRight, RotateCw, X, Home, Star,
   ShieldOff, Lock, Unlock, Globe,
@@ -98,8 +98,8 @@ export default function Toolbar() {
     }
   };
 
-  // Ctrl+D does the same as the star
-  useEffect(() => {
+  // Ctrl+D does the same as the star. A layout effect, so that the handler never lags behind the star shown.
+  useLayoutEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
