@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Security module tests for eBrowser web browser
 #include "eBrowser/security.h"
+#if defined(__linux__) || defined(__APPLE__)
+#include <signal.h>
+#include <sys/resource.h>
+#endif
 #include <stdio.h>
 #include <string.h>
+#include "eBrowser/secure_storage.h"
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
@@ -167,6 +172,27 @@ TEST(test_csp_init) {
     ASSERT(eb_csp_allows_eval(&p) == false);
 }
 
+TEST(test_store_save_reports_write_error) {
+#if defined(__linux__) || defined(__APPLE__)
+    static eb_secure_store_t s;
+    ASSERT(eb_store_init(&s, "test_store_full.bin") == EB_STORE_OK);
+    ASSERT(eb_store_open(&s, "pw") == EB_STORE_OK);
+    ASSERT(eb_store_put_string(&s, "k", "value") == EB_STORE_OK);
+    /* A file size limit makes the writes fail like a full disk does. */
+    struct rlimit old, tiny;
+    ASSERT(getrlimit(RLIMIT_FSIZE, &old) == 0);
+    tiny = old;
+    tiny.rlim_cur = 64;
+    fflush(stdout);
+    signal(SIGXFSZ, SIG_IGN);
+    ASSERT(setrlimit(RLIMIT_FSIZE, &tiny) == 0);
+    eb_store_status_t rc = eb_store_save(&s);
+    setrlimit(RLIMIT_FSIZE, &old);
+    remove("test_store_full.bin");
+    ASSERT(rc == EB_STORE_ERR_IO);
+#endif
+}
+
 int main(void) {
     printf("=== Security Tests ===\n");
     RUN(test_xss_detect_script); RUN(test_xss_detect_event_handler);
@@ -179,6 +205,7 @@ int main(void) {
     RUN(test_mixed_content_detected); RUN(test_mixed_content_ok); RUN(test_secure_origin);
     RUN(test_cors_wildcard); RUN(test_cors_specific);
     RUN(test_hsts); RUN(test_nosniff); RUN(test_x_frame_deny); RUN(test_xss_protection_header);
+    RUN(test_store_save_reports_write_error);
     RUN(test_cookie_parse); RUN(test_cookie_secure_check); RUN(test_cookie_not_secure);
     RUN(test_csp_init);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);

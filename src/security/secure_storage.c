@@ -163,12 +163,14 @@ eb_store_status_t eb_store_save(eb_secure_store_t *store) {
     if (!store || store->filepath[0] == '\0') return EB_STORE_ERR_IO;
     FILE *f = fopen(store->filepath, "wb");
     if (!f) return EB_STORE_ERR_IO;
-    fwrite(&store->magic, sizeof(uint32_t), 1, f);
-    fwrite(store->key_salt, 16, 1, f);
-    fwrite(&store->entry_count, sizeof(int), 1, f);
-    fwrite(store->entries, sizeof(eb_store_entry_t), (size_t)store->entry_count, f);
-    fclose(f);
-    return EB_STORE_OK;
+    size_t count = (size_t)store->entry_count;
+    bool ok = fwrite(&store->magic, sizeof(uint32_t), 1, f) == 1 &&
+              fwrite(store->key_salt, 16, 1, f) == 1 &&
+              fwrite(&store->entry_count, sizeof(int), 1, f) == 1 &&
+              fwrite(store->entries, sizeof(eb_store_entry_t), count, f) == count;
+    /* Buffered data is written by fclose(), so its result counts as well. */
+    if (fclose(f) != 0) ok = false;
+    return ok ? EB_STORE_OK : EB_STORE_ERR_IO;
 }
 
 eb_store_status_t eb_store_load(eb_secure_store_t *store) {
