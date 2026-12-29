@@ -213,6 +213,43 @@ TEST(test_layout_blog_post) {
     eb_dom_destroy(dom);
 }
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_text_align;
+static eb_dom_node_t *lay_out_text_align(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_text_align, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_text_align, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_text_align, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_text_align(const char *tag, int nth) {
+    for (int i = 0; i < lay_text_align.box_count; i++) {
+        const eb_dom_node_t *n = lay_text_align.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_text_align.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_text_align) {
+    eb_dom_node_t *dom = lay_out_text_align(
+        "<div style=\"text-align:center\"><b>a</b></div><div style=\"text-align:right\"><i>a</i><u>b</u></div><div><s>a</s></div>"
+        "<div style=\"text-align:right\"><q>a</q><p>block</p><em>x</em></div>");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *b = box_text_align("b", 0), *i = box_text_align("i", 0), *u = box_text_align("u", 0), *s = box_text_align("s", 0), *q = box_text_align("q", 0), *em = box_text_align("em", 0);
+    ASSERT(b && i && u && s && q && em);
+    ASSERT(b->x == (800 - b->width) / 2);
+    ASSERT(box_text_align("#text", 0)->x == b->x);
+    ASSERT(u->x + u->width == 800 && i->x + i->width == u->x);
+    ASSERT(s->x == 0);
+    ASSERT(q->x + q->width == 800 && em->x + em->width == 800);
+    ASSERT(box_text_align("p", 0) && box_text_align("p", 0)->x == 0);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_layout_with_css) {
     const char *css =
         "body { margin: 0; padding: 20px; }"
@@ -337,6 +374,7 @@ int main(void) {
     RUN(test_layout_with_css);
     RUN(test_layout_small_viewport);
     RUN(test_table_cell_padding_counted_once);
+    RUN(test_text_align);
     RUN(test_table_row_height_uses_tallest_padded_cell);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;

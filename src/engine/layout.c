@@ -135,6 +135,19 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
     if (s->height_auto) { int h = is_col ? (cy - iy) : max_cross; box->height = h + s->padding.top + s->padding.bottom; }
 }
 
+static void move_right(eb_layout_box_t *box, int dx) {
+    if (!box) return;
+    box->x += dx;
+    for (int i = 0; i < box->child_count; i++) move_right(box->children[i], dx);
+}
+
+/* Moves the line made of the children first to end-1 to where text-align wants it. */
+static void align_line(eb_layout_box_t *box, int first, int end, int free_width) {
+    eb_text_align_t align = box->style.text_align;
+    if (free_width <= 0 || (align != EB_TEXT_ALIGN_CENTER && align != EB_TEXT_ALIGN_RIGHT)) return;
+    for (int i = first; i < end; i++) move_right(box->children[i], align == EB_TEXT_ALIGN_CENTER ? free_width / 2 : free_width);
+}
+
 static void compute_box(eb_layout_box_t *box, int container_x, int container_y, int container_width, int *cursor_y) {
     if (!box) return;
     eb_computed_style_t *s = &box->style;
@@ -154,18 +167,19 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
         *cursor_y = box->y + box->height + s->margin.bottom; return;
     }
     int ix = box->x + s->padding.left, iy = box->y + s->padding.top;
-    int child_cursor = iy, line_x = ix, line_height = 0;
+    int child_cursor = iy, line_x = ix, line_height = 0, line_first = 0;
     for (int i = 0; i < box->child_count; i++) {
         eb_layout_box_t *child = box->children[i]; if (!child) continue;
         if (child->style.display == EB_DISPLAY_BLOCK || child->style.display == EB_DISPLAY_LIST_ITEM ||
             child->style.display == EB_DISPLAY_TABLE || child->style.display == EB_DISPLAY_FLEX) {
-            if (line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
+            if (line_x != ix) { align_line(box, line_first, i, ix + cw - line_x); child_cursor += line_height; line_x = ix; line_height = 0; }
+            line_first = i + 1;
             compute_box(child, ix, iy, cw, &child_cursor);
             child_cursor = child->y + child->height + child->style.margin.bottom;
         } else {
             int ew = child->style.font_size * 8;
             if (child->node && child->node->type == EB_NODE_TEXT) ew = (int)strlen(child->node->text) * (child->style.font_size / 2);
-            if (line_x + ew > ix + cw && line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
+            if (line_x + ew > ix + cw && line_x != ix) { align_line(box, line_first, i, ix + cw - line_x); line_first = i; child_cursor += line_height; line_x = ix; line_height = 0; }
             child->x = line_x; child->y = child_cursor; child->width = ew; child->height = child->style.font_size + 4;
             int sc = child->y;
             for (int j = 0; j < child->child_count; j++) compute_box(child->children[j], child->x, child->y, ew, &sc);
@@ -174,7 +188,7 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
             if (child->height > line_height) line_height = child->height;
         }
     }
-    if (line_x != ix) child_cursor += line_height;
+    if (line_x != ix) { align_line(box, line_first, box->child_count, ix + cw - line_x); child_cursor += line_height; }
     int ch = child_cursor - (box->y + s->padding.top); if (ch < 0) ch = 0;
     box->height = s->height_auto ? ch + s->padding.top + s->padding.bottom : s->height + s->padding.top + s->padding.bottom;
     *cursor_y = box->y + box->height + s->margin.bottom;
