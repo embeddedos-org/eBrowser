@@ -131,8 +131,8 @@ bool eb_omnibox_looks_like_url(const char *s) {
 }
 
 /* Conservative URL-encoder for query strings — encodes anything that isn't
- * unreserved or one of '-' '_' '.' '~'. */
-static size_t url_encode(const char *src, char *dst, size_t dstsz) {
+ * unreserved or one of '-' '_' '.' '~'. Returns false if dst is too small. */
+static bool url_encode(const char *src, char *dst, size_t dstsz) {
     static const char hex[] = "0123456789ABCDEF";
     size_t o = 0;
     for (; *src; src++) {
@@ -141,21 +141,21 @@ static size_t url_encode(const char *src, char *dst, size_t dstsz) {
                           (c >= '0' && c <= '9') ||
                           c == '-' || c == '_' || c == '.' || c == '~';
         if (unreserved) {
-            if (o + 1 >= dstsz) break;
+            if (o + 1 >= dstsz) return false;
             dst[o++] = (char)c;
         } else if (c == ' ') {
-            if (o + 1 >= dstsz) break;
+            if (o + 1 >= dstsz) return false;
             dst[o++] = '+';
         } else {
-            if (o + 3 >= dstsz) break;
+            if (o + 3 >= dstsz) return false;
             dst[o++] = '%';
             dst[o++] = hex[(c >> 4) & 0xF];
             dst[o++] = hex[c & 0xF];
         }
     }
-    if (o < dstsz) dst[o] = '\0';
-    else if (dstsz) dst[dstsz - 1] = '\0';
-    return o;
+    if (o >= dstsz) return false;
+    dst[o] = '\0';
+    return true;
 }
 
 bool eb_omnibox_normalize(const char *user_input, char *out, size_t outsz,
@@ -168,7 +168,7 @@ bool eb_omnibox_normalize(const char *user_input, char *out, size_t outsz,
 
     char trimmed[2048];
     size_t in_len = strlen(user_input);
-    if (in_len >= sizeof(trimmed)) in_len = sizeof(trimmed) - 1;
+    if (in_len >= sizeof(trimmed)) return false;
     memcpy(trimmed, user_input, in_len);
     trimmed[in_len] = '\0';
     while (in_len > 0 && (trimmed[in_len - 1] == ' ' || trimmed[in_len - 1] == '\t' ||
@@ -178,9 +178,9 @@ bool eb_omnibox_normalize(const char *user_input, char *out, size_t outsz,
     if (in_len == 0) return false;
 
     if (eb_omnibox_has_scheme(trimmed)) {
-        size_t n = (in_len < outsz - 1) ? in_len : outsz - 1;
-        memcpy(out, trimmed, n);
-        out[n] = '\0';
+        /* Part of an address is a different address. */
+        if (in_len >= outsz) return false;
+        memcpy(out, trimmed, in_len + 1);
         return true;
     }
 
@@ -194,6 +194,5 @@ bool eb_omnibox_normalize(const char *user_input, char *out, size_t outsz,
     size_t plen = strlen(prefix);
     if (plen + 1 >= outsz) return false;
     memcpy(out, prefix, plen);
-    url_encode(trimmed, out + plen, outsz - plen);
-    return true;
+    return url_encode(trimmed, out + plen, outsz - plen);
 }
