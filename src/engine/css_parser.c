@@ -91,6 +91,25 @@ static eb_color_t background_shorthand_color(const char *value) {
 
 int eb_css_parse_length(const char *str) { if (!str) return 0; while (isspace((unsigned char)*str)) str++; return atoi(str); }
 
+/* The margin and padding shorthands take 1 to 4 lengths: top, right, bottom,
+ * left. A missing right copies top, a missing bottom copies top and a missing
+ * left copies right ("4px 8px" is 4 top and bottom, 8 left and right). */
+static eb_edges_t parse_edges_shorthand(const char *value) {
+    int v[4] = {0, 0, 0, 0};
+    int n = 0;
+    const char *p = value;
+    while (*p && n < 4) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p || *p == '!') break; /* end, or "!important" */
+        v[n++] = eb_css_parse_length(p);
+        while (*p && !isspace((unsigned char)*p)) p++;
+    }
+    if (n < 2) v[1] = v[0];
+    if (n < 3) v[2] = v[0];
+    if (n < 4) v[3] = v[1];
+    return (eb_edges_t){v[0], v[1], v[2], v[3]};
+}
+
 int eb_css_compute_specificity(const char *selector) {
     if (!selector) return 0;
     int ids=0, classes=0, elements=0;
@@ -197,12 +216,12 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"overflow")==0) { if (strcasecmp(value,"hidden")==0) s->overflow=EB_OVERFLOW_HIDDEN; else if (strcasecmp(value,"scroll")==0) s->overflow=EB_OVERFLOW_SCROLL; else if (strcasecmp(value,"auto")==0) s->overflow=EB_OVERFLOW_AUTO; else s->overflow=EB_OVERFLOW_VISIBLE; }
     else if (strcmp(name,"z-index")==0) s->z_index=atoi(value);
     else if (strcmp(name,"opacity")==0) { float f=(float)atof(value); s->opacity=(int)(f<0?0:f>1.0f?255:f*255); }
-    else if (strcmp(name,"margin")==0) { int v=eb_css_parse_length(value); s->margin=(eb_edges_t){v,v,v,v}; }
+    else if (strcmp(name,"margin")==0) s->margin=parse_edges_shorthand(value);
     else if (strcmp(name,"margin-top")==0) s->margin.top=eb_css_parse_length(value);
     else if (strcmp(name,"margin-right")==0) s->margin.right=eb_css_parse_length(value);
     else if (strcmp(name,"margin-bottom")==0) s->margin.bottom=eb_css_parse_length(value);
     else if (strcmp(name,"margin-left")==0) s->margin.left=eb_css_parse_length(value);
-    else if (strcmp(name,"padding")==0) { int v=eb_css_parse_length(value); s->padding=(eb_edges_t){v,v,v,v}; }
+    else if (strcmp(name,"padding")==0) s->padding=parse_edges_shorthand(value);
     else if (strcmp(name,"padding-top")==0) s->padding.top=eb_css_parse_length(value);
     else if (strcmp(name,"padding-right")==0) s->padding.right=eb_css_parse_length(value);
     else if (strcmp(name,"padding-bottom")==0) s->padding.bottom=eb_css_parse_length(value);
