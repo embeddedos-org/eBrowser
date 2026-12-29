@@ -135,6 +135,26 @@ static void compute_flex(eb_layout_box_t *box, int container_width) {
     if (s->height_auto) { int h = is_col ? (cy - iy) : max_cross; box->height = h + s->padding.top + s->padding.bottom; }
 }
 
+/* True for text, and for inline elements that hold only text and inline elements. */
+static bool is_text_run(const eb_layout_box_t *box) {
+    if (box->node && box->node->type == EB_NODE_TEXT) return true;
+    if (box->style.display != EB_DISPLAY_INLINE || box->child_count == 0) return false;
+    for (int i = 0; i < box->child_count; i++) if (!is_text_run(box->children[i])) return false;
+    return true;
+}
+
+/* Places a text run and its content from left to right, starting at x and y. */
+static void place_text_run(eb_layout_box_t *box, int x, int y) {
+    box->x = x; box->y = y; box->height = box->style.font_size + 4;
+    if (box->child_count == 0) { box->width = (int)strlen(box->node->text) * (box->style.font_size / 2); return; }
+    box->width = 0;
+    for (int i = 0; i < box->child_count; i++) {
+        place_text_run(box->children[i], x + box->width, y);
+        box->width += box->children[i]->width;
+        if (box->children[i]->height > box->height) box->height = box->children[i]->height;
+    }
+}
+
 static void compute_box(eb_layout_box_t *box, int container_x, int container_y, int container_width, int *cursor_y) {
     if (!box) return;
     eb_computed_style_t *s = &box->style;
@@ -165,10 +185,13 @@ static void compute_box(eb_layout_box_t *box, int container_x, int container_y, 
         } else {
             int ew = child->style.font_size * 8;
             if (child->node && child->node->type == EB_NODE_TEXT) ew = (int)strlen(child->node->text) * (child->style.font_size / 2);
+            bool run = child->child_count > 0 && is_text_run(child);
+            if (run) { place_text_run(child, line_x, child_cursor); ew = child->width; }
             if (line_x + ew > ix + cw && line_x != ix) { child_cursor += line_height; line_x = ix; line_height = 0; }
             child->x = line_x; child->y = child_cursor; child->width = ew; child->height = child->style.font_size + 4;
             int sc = child->y;
-            for (int j = 0; j < child->child_count; j++) compute_box(child->children[j], child->x, child->y, ew, &sc);
+            if (run) place_text_run(child, line_x, child_cursor);
+            else for (int j = 0; j < child->child_count; j++) compute_box(child->children[j], child->x, child->y, ew, &sc);
             if (sc > child->y + child->height) child->height = sc - child->y;
             line_x += child->width;
             if (child->height > line_height) line_height = child->height;

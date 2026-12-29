@@ -12,6 +12,44 @@ static int s_pass = 0, s_fail = 0;
 
 // --- Context Initialization ---
 
+/* Lays out html in an 800x480 viewport; the caller destroys the returned document. */
+static eb_layout_context_t lay_inline_width;
+static eb_dom_node_t *lay_out_inline_width(const char *html) {
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_dom_node_t *dom = eb_html_parse(html, strlen(html));
+    eb_layout_init(&lay_inline_width, 800, 480);
+    eb_layout_box_t *root = dom ? eb_layout_build(&lay_inline_width, dom, &ss) : NULL;
+    if (root) eb_layout_compute(&lay_inline_width, root);
+    return dom;
+}
+/* The box of the nth node with this tag, or of the nth text node for "#text". */
+static eb_layout_box_t *box_inline_width(const char *tag, int nth) {
+    for (int i = 0; i < lay_inline_width.box_count; i++) {
+        const eb_dom_node_t *n = lay_inline_width.boxes[i].node;
+        bool hit = strcmp(tag, "#text") == 0 ? n->type == EB_NODE_TEXT : n->type == EB_NODE_ELEMENT && strcmp(n->tag, tag) == 0;
+        if (hit && nth-- == 0) return &lay_inline_width.boxes[i];
+    }
+    return NULL;
+}
+
+TEST(test_inline_element_is_as_wide_as_its_content) {
+    eb_dom_node_t *dom = lay_out_inline_width("<b>a</b>b");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *b = box_inline_width("b", 0), *after_b = box_inline_width("#text", 1);
+    ASSERT(b && after_b && b->width == 8 && after_b->x == b->x + 8);
+    eb_dom_destroy(dom);
+    dom = lay_out_inline_width("<a>a long link text, <b>bold</b></a>after<img>");
+    ASSERT(dom != NULL);
+    eb_layout_box_t *a = box_inline_width("a", 0), *t = box_inline_width("#text", 0), *bold = box_inline_width("b", 0), *after = box_inline_width("#text", 2);
+    ASSERT(a && t && bold && after);
+    ASSERT(a->width == t->width + bold->width && a->height == 20);
+    ASSERT(bold->y == t->y && bold->x == t->x + t->width && bold->width == 32);
+    ASSERT(after->x == a->x + a->width && after->y == a->y);
+    ASSERT(box_inline_width("img", 0) && box_inline_width("img", 0)->width == 128);
+    eb_dom_destroy(dom);
+}
+
 TEST(test_layout_init_800x480) {
     eb_layout_context_t ctx;
     eb_layout_init(&ctx, 800, 480);
@@ -326,6 +364,7 @@ int main(void) {
     RUN(test_build_display_none_skipped);
     RUN(test_build_null_dom);
     RUN(test_build_null_context);
+    RUN(test_inline_element_is_as_wide_as_its_content);
     RUN(test_compute_block_width);
     RUN(test_compute_block_stacking);
     RUN(test_compute_margin_spacing);
