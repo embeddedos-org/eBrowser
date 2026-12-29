@@ -332,6 +332,23 @@ TEST(test_parse_comments_preserved) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_script_longer_than_a_text_node) {
+    static char html[12000], text[12000];
+    strcpy(html, "<script>");
+    memset(html + 8, 'x', 9000);
+    strcpy(html + 9008, "<b>y</b></script><p>after</p>");
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    eb_dom_node_t *s = eb_dom_find_by_tag(doc, "script");
+    ASSERT(s != NULL);
+    ASSERT(eb_dom_find_by_tag(doc, "b") == NULL);
+    ASSERT(strlen(eb_dom_get_inner_text(s, text, sizeof(text))) == 9008);
+    ASSERT(strcmp(text + 9000, "<b>y</b>") == 0);
+    ASSERT(doc->child_count == 2);
+    ASSERT(strcmp(doc->children[1]->tag, "p") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_inline_styles) {
     const char *html = "<div style=\"color:red;background:#fff;margin:10px\">Styled</div>";
     eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
@@ -493,6 +510,7 @@ int main(void) {
     RUN(test_tokenizer_lt_not_followed_by_tag_name_is_text);
     RUN(test_tokenizer_lt_text_then_tag);
     RUN(test_parse_lt_in_text_keeps_text);
+    RUN(test_script_longer_than_a_text_node);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
 }
