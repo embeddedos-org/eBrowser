@@ -74,6 +74,19 @@ TEST(test_tokenizer_doctype) {
     ASSERT(t.type == EB_TOK_DOCTYPE);
 }
 
+TEST(test_stray_slash_in_tag) {
+    const char *html = "<a / href=\"/x\">Link</a><br/ ><img src=\"i.png\"/>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 3);
+    eb_dom_node_t *a = eb_dom_find_by_tag(doc, "a");
+    ASSERT(a != NULL);
+    ASSERT(strcmp(eb_dom_get_attribute(a, "href"), "/x") == 0);
+    ASSERT(strcmp(a->children[0]->text, "Link") == 0);
+    ASSERT(strcmp(eb_dom_get_attribute(eb_dom_find_by_tag(doc, "img"), "src"), "i.png") == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_tokenizer_comment) {
     const char *html = "<!-- This is a comment -->";
     eb_tokenizer_t tok;
@@ -467,6 +480,7 @@ int main(void) {
     RUN(test_tokenizer_self_closing);
     RUN(test_tokenizer_void_auto_close);
     RUN(test_tokenizer_doctype);
+    RUN(test_stray_slash_in_tag);
     RUN(test_tokenizer_comment);
     RUN(test_tokenizer_attributes_double_quotes);
     RUN(test_tokenizer_attributes_single_quotes);
