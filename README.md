@@ -146,8 +146,7 @@ otherwise builds the libraries and tests without the GUI.
 
 ```
 src/                Browser modules (C)
-include/ebrowser/   Public headers (sources include them as "eBrowser/...";
-                    include/eBrowser is a symlink to this directory)
+include/eBrowser/   Public headers (sources include them as "eBrowser/...")
 platform/           Platform abstraction (platform.c)
 port/               Entry points: sdl2/, eos/, web/ (Emscripten)
 extern/             LVGL config, version header template

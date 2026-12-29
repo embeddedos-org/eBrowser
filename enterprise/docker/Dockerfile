@@ -16,9 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build
 COPY . .
 
-# Create include symlink for case-sensitive Linux filesystem
-RUN ln -sf ebrowser include/eBrowser 2>/dev/null || true
-
 # Build everything: browser + tests + benchmark
 RUN mkdir -p build && cd build && \
     cmake .. \

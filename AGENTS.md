@@ -3,7 +3,7 @@
 ## Scope and architecture
 
 eBrowser is a C11 browser for constrained and desktop targets. Core browser
-modules live in `src/`, public interfaces in `include/ebrowser/`, platform
+modules live in `src/`, public interfaces in `include/eBrowser/`, platform
 abstractions in `platform/`, and target ports in `port/eos/`, `port/sdl2/`, and
 `port/web/`. Security and network changes require particular care in
 `src/security/`, `src/network/`, `src/privacy/`, and `src/engine/`. Companion

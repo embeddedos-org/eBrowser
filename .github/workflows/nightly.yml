@@ -29,9 +29,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake libsdl2-dev valgrind cppcheck
 
-      - name: Create include symlink
-        run: ln -sf ebrowser include/eBrowser
-
       - name: Build Debug
         run: |
           cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
