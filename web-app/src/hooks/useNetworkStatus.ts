@@ -16,6 +16,7 @@ export function useNetworkStatus() {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    if (!navigator.onLine) setNetworkStatus('offline');
 
     // Check connection type if available
     const connection = (navigator as Navigator & { connection?: { effectiveType: string; addEventListener: (e: string, h: () => void) => void; removeEventListener: (e: string, h: () => void) => void } }).connection;
