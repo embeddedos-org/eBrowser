@@ -20,6 +20,13 @@ add_executable(test_layout_flex test_layout_flex.c)
 target_link_libraries(test_layout_flex PRIVATE eBrowser_engine)
 add_test(NAME test_layout_flex COMMAND test_layout_flex)
 
+# The painter draws through LVGL, so its test needs the rendering backend.
+if(TARGET eBrowser_render)
+    add_executable(test_render test_render.c)
+    target_link_libraries(test_render PRIVATE eBrowser_render)
+    add_test(NAME test_render COMMAND test_render)
+endif()
+
 add_executable(test_url test_url.c)
 target_link_libraries(test_url PRIVATE eBrowser_network)
 add_test(NAME test_url COMMAND test_url)
