@@ -24,6 +24,16 @@ TEST(test_hex_6digit) {
     ASSERT(c.r == 0 && c.g == 0 && c.b == 0);
 }
 
+TEST(test_default_style_th) {
+    eb_computed_style_t th = eb_css_default_style("th"), td = eb_css_default_style("td");
+    ASSERT(th.display == EB_DISPLAY_TABLE_CELL);
+    ASSERT(th.padding.left == 4);
+    ASSERT(th.font_weight == EB_FONT_WEIGHT_BOLD);
+    ASSERT(th.text_align == EB_TEXT_ALIGN_CENTER);
+    ASSERT(td.font_weight == EB_FONT_WEIGHT_NORMAL);
+    ASSERT(td.text_align == EB_TEXT_ALIGN_LEFT);
+}
+
 TEST(test_hex_3digit) {
     eb_color_t c = eb_css_parse_color("#f00");
     ASSERT(c.r == 255 && c.g == 0 && c.b == 0);
@@ -33,6 +43,31 @@ TEST(test_hex_3digit) {
     ASSERT(c.r == 0 && c.g == 0 && c.b == 255);
     c = eb_css_parse_color("#fff");
     ASSERT(c.r == 255 && c.g == 255 && c.b == 255);
+}
+
+TEST(test_inheritance_keeps_tag_defaults_and_rules) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p { color: black; font-size: 16px; font-weight: normal; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    eb_computed_style_t parent = eb_css_default_style("div");
+    parent.color = (eb_color_t){255, 0, 0, 255};
+    parent.font_size = 20;
+    /* Defaults of the tag win over the parent. */
+    ASSERT(eb_css_resolve_style_inherited(&ss, "a", NULL, NULL, &parent).color.b == 238);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "b", NULL, NULL, &parent).font_weight == EB_FONT_WEIGHT_BOLD);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "em", NULL, NULL, &parent).font_style == EB_FONT_STYLE_ITALIC);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "h1", NULL, NULL, &parent).font_size == 32);
+    /* A rule wins even when it names the initial value. */
+    parent.font_weight = EB_FONT_WEIGHT_BOLD;
+    eb_computed_style_t p = eb_css_resolve_style_inherited(&ss, "p", NULL, NULL, &parent);
+    ASSERT(p.color.r == 0);
+    ASSERT(p.font_size == 16);
+    ASSERT(p.font_weight == EB_FONT_WEIGHT_NORMAL);
+    /* Everything else still inherits. */
+    eb_computed_style_t span = eb_css_resolve_style_inherited(&ss, "span", NULL, NULL, &parent);
+    ASSERT(span.color.r == 255 && span.font_size == 20 && span.font_weight == EB_FONT_WEIGHT_BOLD);
 }
 
 TEST(test_named_colors) {
@@ -455,10 +490,60 @@ TEST(test_inline_unknown_color_value_is_ignored) {
     ASSERT(s.color.r == 0 && s.color.g == 128 && s.color.b == 0);
 }
 
+/* margin/padding with 2, 3 or 4 values: top, right, bottom, left as in CSS;
+ * a missing right copies top, a missing bottom copies top, a missing left
+ * copies right. */
+TEST(test_resolve_margin_shorthand_multi_value) {
+    const char *css =
+        ".two { margin: 10px 20px; }"
+        ".three { margin: 1px 2px 3px; }"
+        ".four { margin: 1px 2px 3px 4px; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "div", NULL, "two");
+    ASSERT(s.margin.top == 10 && s.margin.right == 20 && s.margin.bottom == 10 && s.margin.left == 20);
+    s = eb_css_resolve_style(&ss, "div", NULL, "three");
+    ASSERT(s.margin.top == 1 && s.margin.right == 2 && s.margin.bottom == 3 && s.margin.left == 2);
+    s = eb_css_resolve_style(&ss, "div", NULL, "four");
+    ASSERT(s.margin.top == 1 && s.margin.right == 2 && s.margin.bottom == 3 && s.margin.left == 4);
+}
+
+TEST(test_resolve_padding_shorthand_multi_value) {
+    const char *css =
+        ".two { padding: 4px 8px; }"
+        ".three { padding: 5px 6px 7px; }"
+        ".four { padding: 0 12px 24px 36px; }";
+    eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+    eb_css_parse(&ss, css, strlen(css));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "div", NULL, "two");
+    ASSERT(s.padding.top == 4 && s.padding.right == 8 && s.padding.bottom == 4 && s.padding.left == 8);
+    s = eb_css_resolve_style(&ss, "div", NULL, "three");
+    ASSERT(s.padding.top == 5 && s.padding.right == 6 && s.padding.bottom == 7 && s.padding.left == 6);
+    s = eb_css_resolve_style(&ss, "div", NULL, "four");
+    ASSERT(s.padding.top == 0 && s.padding.right == 12 && s.padding.bottom == 24 && s.padding.left == 36);
+}
+
+TEST(test_inline_margin_padding_multi_value) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "margin: 0 auto; padding: 2px  6px");
+    ASSERT(s.margin.top == 0 && s.margin.right == 0 && s.margin.bottom == 0 && s.margin.left == 0);
+    ASSERT(s.padding.top == 2 && s.padding.right == 6 && s.padding.bottom == 2 && s.padding.left == 6);
+}
+
+TEST(test_margin_single_value_with_important) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "margin: 10px !important");
+    ASSERT(s.margin.top == 10 && s.margin.right == 10 && s.margin.bottom == 10 && s.margin.left == 10);
+}
+
 int main(void) {
     printf("=== CSS Parser Tests ===\n");
     RUN(test_hex_6digit);
+    RUN(test_default_style_th);
     RUN(test_hex_3digit);
+    RUN(test_inheritance_keeps_tag_defaults_and_rules);
     RUN(test_named_colors);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
@@ -496,6 +581,10 @@ int main(void) {
     RUN(test_resolve_margin_shorthand);
     RUN(test_resolve_padding_shorthand);
     RUN(test_resolve_individual_margins);
+    RUN(test_resolve_margin_shorthand_multi_value);
+    RUN(test_resolve_padding_shorthand_multi_value);
+    RUN(test_inline_margin_padding_multi_value);
+    RUN(test_margin_single_value_with_important);
     RUN(test_resolve_width_height);
     RUN(test_resolve_unmatched_selector);
     RUN(test_resolve_no_stylesheet);
