@@ -91,6 +91,25 @@ static eb_color_t background_shorthand_color(const char *value) {
 
 int eb_css_parse_length(const char *str) { if (!str) return 0; while (isspace((unsigned char)*str)) str++; return atoi(str); }
 
+/* The margin and padding shorthands take 1 to 4 lengths: top, right, bottom,
+ * left. A missing right copies top, a missing bottom copies top and a missing
+ * left copies right ("4px 8px" is 4 top and bottom, 8 left and right). */
+static eb_edges_t parse_edges_shorthand(const char *value) {
+    int v[4] = {0, 0, 0, 0};
+    int n = 0;
+    const char *p = value;
+    while (*p && n < 4) {
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p || *p == '!') break; /* end, or "!important" */
+        v[n++] = eb_css_parse_length(p);
+        while (*p && !isspace((unsigned char)*p)) p++;
+    }
+    if (n < 2) v[1] = v[0];
+    if (n < 3) v[2] = v[0];
+    if (n < 4) v[3] = v[1];
+    return (eb_edges_t){v[0], v[1], v[2], v[3]};
+}
+
 int eb_css_compute_specificity(const char *selector) {
     if (!selector) return 0;
     int ids=0, classes=0, elements=0;
@@ -124,7 +143,8 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     if (strcasecmp(tag,"li")==0) { s.display=EB_DISPLAY_LIST_ITEM; s.margin.left=40; s.list_style=EB_LIST_STYLE_DISC; }
     else if (strcasecmp(tag,"table")==0) { s.display=EB_DISPLAY_TABLE; s.border_width=1; }
     else if (strcasecmp(tag,"tr")==0) { s.display=EB_DISPLAY_TABLE_ROW; }
-    else if (strcasecmp(tag,"td")==0||strcasecmp(tag,"th")==0) { s.display=EB_DISPLAY_TABLE_CELL; s.padding=(eb_edges_t){1,4,1,4}; }
+    else if (strcasecmp(tag,"td")==0||strcasecmp(tag,"th")==0) { s.display=EB_DISPLAY_TABLE_CELL; s.padding=(eb_edges_t){1,4,1,4};
+        if (strcasecmp(tag,"th")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; s.text_align=EB_TEXT_ALIGN_CENTER; } }
     else if (strcasecmp(tag,"h1")==0) { s.font_size=32; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=21; s.margin.bottom=21; }
     else if (strcasecmp(tag,"h2")==0) { s.font_size=24; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=19; s.margin.bottom=19; }
     else if (strcasecmp(tag,"h3")==0) { s.font_size=19; s.font_weight=EB_FONT_WEIGHT_BOLD; s.margin.top=18; s.margin.bottom=18; }
@@ -141,7 +161,6 @@ eb_computed_style_t eb_css_default_style(const char *tag) {
     else if (strcasecmp(tag,"body")==0) { s.margin.top=8; s.margin.right=8; s.margin.bottom=8; s.margin.left=8; }
     else if (strcasecmp(tag,"pre")==0||strcasecmp(tag,"code")==0) { s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"blockquote")==0) { s.margin.top=16; s.margin.bottom=16; s.margin.left=40; s.margin.right=40; }
-    else if (strcasecmp(tag,"th")==0) { s.font_weight=EB_FONT_WEIGHT_BOLD; s.text_align=EB_TEXT_ALIGN_CENTER; }
     else if (strcasecmp(tag,"ol")==0) { s.list_style=EB_LIST_STYLE_DECIMAL; s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"ul")==0) { s.list_style=EB_LIST_STYLE_DISC; s.margin.top=16; s.margin.bottom=16; }
     else if (strcasecmp(tag,"mark")==0) { s.background_color=(eb_color_t){255,255,0,255}; }
@@ -197,12 +216,12 @@ static void apply_property(eb_computed_style_t *s, const char *name, const char 
     else if (strcmp(name,"overflow")==0) { if (strcasecmp(value,"hidden")==0) s->overflow=EB_OVERFLOW_HIDDEN; else if (strcasecmp(value,"scroll")==0) s->overflow=EB_OVERFLOW_SCROLL; else if (strcasecmp(value,"auto")==0) s->overflow=EB_OVERFLOW_AUTO; else s->overflow=EB_OVERFLOW_VISIBLE; }
     else if (strcmp(name,"z-index")==0) s->z_index=atoi(value);
     else if (strcmp(name,"opacity")==0) { float f=(float)atof(value); s->opacity=(int)(f<0?0:f>1.0f?255:f*255); }
-    else if (strcmp(name,"margin")==0) { int v=eb_css_parse_length(value); s->margin=(eb_edges_t){v,v,v,v}; }
+    else if (strcmp(name,"margin")==0) s->margin=parse_edges_shorthand(value);
     else if (strcmp(name,"margin-top")==0) s->margin.top=eb_css_parse_length(value);
     else if (strcmp(name,"margin-right")==0) s->margin.right=eb_css_parse_length(value);
     else if (strcmp(name,"margin-bottom")==0) s->margin.bottom=eb_css_parse_length(value);
     else if (strcmp(name,"margin-left")==0) s->margin.left=eb_css_parse_length(value);
-    else if (strcmp(name,"padding")==0) { int v=eb_css_parse_length(value); s->padding=(eb_edges_t){v,v,v,v}; }
+    else if (strcmp(name,"padding")==0) s->padding=parse_edges_shorthand(value);
     else if (strcmp(name,"padding-top")==0) s->padding.top=eb_css_parse_length(value);
     else if (strcmp(name,"padding-right")==0) s->padding.right=eb_css_parse_length(value);
     else if (strcmp(name,"padding-bottom")==0) s->padding.bottom=eb_css_parse_length(value);
@@ -296,8 +315,8 @@ static bool selector_matches(const char *selector, const char *tag, const char *
 typedef struct { int specificity; int rule_index; } eb_rule_match_t;
 static int compare_matches(const void *a, const void *b) { const eb_rule_match_t *ma=(const eb_rule_match_t *)a; const eb_rule_match_t *mb=(const eb_rule_match_t *)b; if (ma->specificity!=mb->specificity) return ma->specificity-mb->specificity; return ma->rule_index-mb->rule_index; }
 
-eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
-    eb_computed_style_t s = eb_css_default_style(tag);
+/* Applies the matching rules of ss on top of the starting style s. */
+static eb_computed_style_t resolve_onto(eb_computed_style_t s, const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
     if (!ss) return s;
     eb_rule_match_t matches[EB_CSS_MAX_RULES]; int match_count=0;
     for (int i=0; i<ss->rule_count; i++) { if (selector_matches(ss->rules[i].selector,tag,id,class_name)) { matches[match_count].specificity=ss->rules[i].specificity; matches[match_count].rule_index=i; match_count++; } }
@@ -306,12 +325,19 @@ eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *
     return s;
 }
 
+eb_computed_style_t eb_css_resolve_style(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name) {
+    return resolve_onto(eb_css_default_style(tag), ss, tag, id, class_name);
+}
+
+/* An inherited property takes the parent's value unless the tag's default
+ * style sets it. The author rules then apply on top, so a rule wins even when
+ * it sets a property to its initial value. */
 eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, const char *tag, const char *id, const char *class_name, const eb_computed_style_t *parent_style) {
-    eb_computed_style_t s = eb_css_resolve_style(ss, tag, id, class_name);
+    eb_computed_style_t s = eb_css_default_style(tag);
     if (parent_style) {
-        eb_computed_style_t def = eb_css_default_style(tag);
+        eb_computed_style_t def = eb_css_default_style(NULL);
         if (s.color.r==def.color.r&&s.color.g==def.color.g&&s.color.b==def.color.b&&s.color.a==def.color.a) s.color=parent_style->color;
-        if (s.font_size==def.font_size&&parent_style->font_size!=16) s.font_size=parent_style->font_size;
+        if (s.font_size==def.font_size) s.font_size=parent_style->font_size;
         if (s.font_weight==def.font_weight) s.font_weight=parent_style->font_weight;
         if (s.font_style==def.font_style) s.font_style=parent_style->font_style;
         if (s.text_align==def.text_align) s.text_align=parent_style->text_align;
@@ -319,7 +345,7 @@ eb_computed_style_t eb_css_resolve_style_inherited(const eb_stylesheet_t *ss, co
         if (s.list_style==EB_LIST_STYLE_NONE&&parent_style->list_style!=EB_LIST_STYLE_NONE) s.list_style=parent_style->list_style;
         if (s.text_transform==EB_TEXT_TRANSFORM_NONE) s.text_transform=parent_style->text_transform;
     }
-    return s;
+    return resolve_onto(s, ss, tag, id, class_name);
 }
 
 void eb_css_apply_inline_style(eb_computed_style_t *style, const char *inline_css) {
