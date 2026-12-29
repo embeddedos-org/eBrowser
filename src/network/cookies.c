@@ -3,6 +3,7 @@
 #include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "eBrowser/ascii.h"
 #include <time.h>
 

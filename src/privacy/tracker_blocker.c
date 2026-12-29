@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <ctype.h>
 #include "eBrowser/ascii.h"
 
 void eb_tb_init(eb_tracker_blocker_t *tb) {
