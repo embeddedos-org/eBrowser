@@ -90,9 +90,9 @@ int eb_priv_clean_url(eb_privacy_t *p, const char *url, char *clean, size_t max)
     size_t pos = base_len;
     const char *s = q + 1;
     while (*s && pos < max - 2) {
-        const char *eq = strchr(s, '=');
         const char *amp = strchr(s, '&');
         if (!amp) amp = s + strlen(s);
+        const char *eq = memchr(s, '=', (size_t)(amp - s)); /* "?a&b=1": a has none */
         size_t plen = eq ? (size_t)(eq - s) : (size_t)(amp - s);
         char pname[64] = {0};
         if (plen < sizeof(pname)) memcpy(pname, s, plen);

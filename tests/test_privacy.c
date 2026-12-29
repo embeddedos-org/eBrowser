@@ -38,6 +38,17 @@ TEST(test_tracking_params_default) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_clean_url_valueless_parameter) {
+    static eb_privacy_t p;
+    char out[256];
+    eb_priv_init(&p);
+    ASSERT(eb_priv_clean_url(&p, "https://a.test/?fbclid&id=1", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.test/?id=1") == 0);
+    ASSERT(eb_priv_clean_url(&p, "https://a.test/?print&utm_source=x&id=1", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.test/?print&id=1") == 0);
+    eb_priv_destroy(&p);
+}
+
 TEST(test_clean_url_strips_tracking) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -362,6 +373,7 @@ int main(void) {
     printf("=== Privacy & Tracker Blocker Tests ===\n");
     RUN(test_priv_init); RUN(test_tracking_params_default);
     RUN(test_clean_url_strips_tracking); RUN(test_clean_url_no_params);
+    RUN(test_clean_url_valueless_parameter);
     RUN(test_clean_url_all_tracking);
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
