@@ -2,7 +2,6 @@
 #include "eBrowser/http.h"
 #include "eBrowser/url.h"
 #include "eBrowser/tls.h"
-#include "eBrowser/compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -27,6 +26,7 @@ typedef int eb_socket_t;
 #define EB_INVALID_SOCKET (-1)
 #define eb_close_socket close
 #endif
+#include "eBrowser/compat.h" /* after winsock2.h: it includes windows.h */
 
 #define HTTP_BUF_SIZE 8192
 
