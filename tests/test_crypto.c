@@ -57,6 +57,18 @@ TEST(test_hmac_sha256) {
     ASSERT(strcmp(hex, "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7") == 0);
 }
 
+TEST(test_base64_decode_rejects_invalid) {
+    uint8_t out[8];
+    ASSERT(eb_crypto_base64_decode("QU!D", out, sizeof(out)) == -1);
+    ASSERT(eb_crypto_base64_decode("QU D", out, sizeof(out)) == -1);
+    ASSERT(eb_crypto_base64_decode("Q=JD", out, sizeof(out)) == -1);
+    ASSERT(eb_crypto_base64_decode("QQ==QUJD", out, sizeof(out)) == -1);
+    ASSERT(eb_crypto_base64_decode("QU=D", out, sizeof(out)) == -1);
+    ASSERT(eb_crypto_base64_decode("QUI=", out, sizeof(out)) == 2);
+    ASSERT(eb_crypto_base64_decode("QQ==", out, sizeof(out)) == 1);
+    ASSERT(out[0] == 'A');
+}
+
 TEST(test_hmac_sha256_incremental) {
     uint8_t key[] = "secret";
     eb_hmac_sha256_ctx_t ctx;
@@ -213,6 +225,7 @@ int main(void) {
     RUN(test_base64_roundtrip);
     RUN(test_random_bytes);
     RUN(test_pbkdf2);
+    RUN(test_base64_decode_rejects_invalid);
     RUN(test_pbkdf2_deterministic);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail > 0 ? 1 : 0;
