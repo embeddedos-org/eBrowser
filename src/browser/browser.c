@@ -491,6 +491,18 @@ static void rebuild_tab_strip(eb_browser_t *b) {
 
 void eb_browser_refresh_tabs(eb_browser_t *browser) { rebuild_tab_strip(browser); }
 
+/* Name the active tab after the page that was just loaded into it. A page
+ * without a title is named by its address; otherwise the tab, and a bookmark
+ * made from it, would keep the title of the page before it. */
+static void set_tab_title(eb_browser_t *b, const char *title) {
+    eb_tab_t *tab = &b->tabs[b->active_tab];
+    if (!title || !title[strspn(title, " \t\r\n\f")]) title = tab->url;
+    strncpy(tab->title, title, sizeof(tab->title) - 1);
+    tab->title[sizeof(tab->title) - 1] = '\0';
+    tab->loading = false; /* the strip drawn below shows a loaded page */
+    rebuild_tab_strip(b);
+}
+
 /* ===== Bookmarks bar (Phase C) ===== */
 typedef struct {
     eb_browser_t *b;
@@ -735,6 +747,7 @@ static void show_engine_fallback_page(eb_browser_t *b, const char *url,
                                       const char *html, size_t len) {
     if (!b || !b->page_area) return;
     lv_obj_clean(b->page_area);
+    set_tab_title(b, NULL);
 
     /* Try Reader Mode first if the page parses and qualifies. */
     bool used_reader = false;
@@ -1108,6 +1121,14 @@ static void render_html(eb_browser_t *browser, const char *html, size_t len) {
         return;
     }
 
+    const char *title = NULL;
+    eb_dom_node_t *title_node = eb_dom_find_by_tag(dom, "title");
+    if (title_node && title_node->child_count > 0 &&
+        title_node->children[0]->type == EB_NODE_TEXT) {
+        title = title_node->children[0]->text;
+    }
+    set_tab_title(browser, title);
+
     /* Reader Mode (Phase J) — render through eb_reader_extract instead of layout. */
     if (browser->reader_mode_active) {
         if (eb_reader_extract(&browser->reader, dom)) {
@@ -1152,14 +1173,6 @@ static void render_html(eb_browser_t *browser, const char *html, size_t len) {
         eb_color_t bg = {255, 255, 255, 255};
         eb_render_clear(&rt, bg);
         eb_render_paint(&rt, root_box);
-    }
-
-    eb_dom_node_t *title_node = eb_dom_find_by_tag(dom, "title");
-    if (title_node && title_node->child_count > 0 &&
-        title_node->children[0]->type == EB_NODE_TEXT) {
-        strncpy(browser->tabs[browser->active_tab].title,
-                title_node->children[0]->text, 255);
-        rebuild_tab_strip(browser);
     }
 
     eb_dom_destroy(dom);
