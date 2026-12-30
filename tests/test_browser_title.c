@@ -21,8 +21,10 @@ static int s_pass = 0, s_fail = 0, s_cur_fail = 0;
 #define UNTITLED "http://site.test/untitled"
 #define EMPTY    "http://site.test/empty-title"
 #define BLANK    "http://site.test/blank-title"
+#define BROKEN   "http://site.test/line-breaks"
 #define ARTICLE  "http://site.test/article"
 #define PLAIN    "http://site.test/notes.txt"
+#define NOTHING  "http://site.test/no-body"
 #define OFFLINE  "http://offline.test/"
 
 typedef struct { const char *url, *type, *body; } page_t;
@@ -32,9 +34,11 @@ static const page_t s_pages[] = {
     { UNTITLED, "text/html", "<html><body><p>Two</p></body></html>" },
     { EMPTY,    "text/html", "<html><head><title></title></head><body><p>Three</p></body></html>" },
     { BLANK,    "text/html", "<html><head><title> \n </title></head><body><p>Four</p></body></html>" },
+    { BROKEN,   "text/html", "<html><head><title>\r\n  My\n\t page \n</title></head><body><p>Six</p></body></html>" },
     { ARTICLE,  "text/html", "<html><head><title>An article</title></head><body><article><h1>Heading</h1>"
                              "<p>Five</p></article></body></html>" },
     { PLAIN,    "text/plain", "just text" },
+    { NOTHING,  "text/html", "" },
 };
 
 static char *copy(const char *s) {
@@ -75,6 +79,23 @@ static eb_browser_t b;
 
 static const char *title(void) { return b.tabs[b.active_tab].title; }
 
+/* The title is the second label of the tab's button in the tab strip. */
+static lv_obj_t *title_label(void) {
+    lv_obj_update_layout(b.tab_bar);
+    return lv_obj_get_child(lv_obj_get_child(b.tab_bar, b.active_tab), 1);
+}
+
+/* A title that is too wide for the tab is drawn with dots at its end. */
+static bool shows(const char *want) {
+    const char *text = lv_label_get_text(title_label());
+    size_t n = strlen(text);
+    if (strcmp(text, want) == 0) return true;
+    return n > 3 && strcmp(text + n - 3, "...") == 0 && strncmp(text, want, n - 3) == 0;
+}
+
+/* The title is stored, for bookmarks, and drawn on the tab. */
+#define ASSERT_TITLE(want) do { ASSERT_STR(title(), want); ASSERT(shows(want)); } while(0)
+
 /* The icon is the first label of the tab's button in the tab strip. */
 static const char *icon(void) {
     lv_obj_t *tab = lv_obj_get_child(b.tab_bar, b.active_tab);
@@ -83,51 +104,65 @@ static const char *icon(void) {
 
 TEST(test_title_of_the_page_is_shown) {
     eb_browser_navigate(&b, TITLED);
-    ASSERT_STR(title(), "First page");
+    ASSERT_TITLE("First page");
 }
 
 TEST(test_page_without_a_title_shows_its_address) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, UNTITLED);
-    ASSERT_STR(title(), UNTITLED);
+    ASSERT_TITLE(UNTITLED);
 }
 
 TEST(test_empty_title_shows_the_address) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, EMPTY);
-    ASSERT_STR(title(), EMPTY);
+    ASSERT_TITLE(EMPTY);
 }
 
 TEST(test_blank_title_shows_the_address) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, BLANK);
-    ASSERT_STR(title(), BLANK);
+    ASSERT_TITLE(BLANK);
+}
+
+TEST(test_line_breaks_in_a_title_become_spaces) {
+    eb_browser_navigate(&b, BROKEN);
+    ASSERT_TITLE("My page");
 }
 
 TEST(test_page_that_is_not_html_shows_its_address) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, PLAIN);
-    ASSERT_STR(title(), PLAIN);
+    ASSERT_TITLE(PLAIN);
 }
 
 TEST(test_page_that_did_not_load_shows_its_address) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, OFFLINE);
-    ASSERT_STR(title(), OFFLINE);
+    ASSERT_TITLE(OFFLINE);
+}
+
+TEST(test_page_with_an_empty_body_shows_its_address) {
+    eb_browser_navigate(&b, TITLED);
+    ASSERT(lv_obj_get_child_count(b.page_area) > 0);
+    eb_browser_navigate(&b, NOTHING);
+    ASSERT_TITLE(NOTHING);
+    ASSERT_STR(icon(), LV_SYMBOL_FILE);
+    ASSERT(lv_obj_get_child_count(b.page_area) == 0);
 }
 
 TEST(test_first_page_after_the_home_page) {
     eb_browser_home(&b);
-    ASSERT_STR(title(), "New Tab");
+    ASSERT_TITLE("New Tab");
     eb_browser_navigate(&b, UNTITLED);
-    ASSERT_STR(title(), UNTITLED);
+    ASSERT_TITLE(UNTITLED);
 }
 
 TEST(test_back_shows_the_title_again) {
     eb_browser_navigate(&b, TITLED);
     eb_browser_navigate(&b, UNTITLED);
     eb_browser_back(&b);
-    ASSERT_STR(title(), "First page");
+    ASSERT_TITLE("First page");
 }
 
 TEST(test_bookmark_is_named_after_its_own_page) {
@@ -144,7 +179,7 @@ TEST(test_title_is_shown_in_reader_mode) {
     b.reader_mode_active = true;
     eb_browser_navigate(&b, ARTICLE);
     b.reader_mode_active = false;
-    ASSERT_STR(title(), "An article");
+    ASSERT_TITLE("An article");
 }
 
 TEST(test_loaded_page_has_no_loading_icon) {
@@ -163,6 +198,34 @@ TEST(test_long_address_is_cut_to_the_title_size) {
     eb_browser_navigate(&b, url);
     ASSERT(strlen(tab->title) == sizeof(tab->title) - 1);
     ASSERT(strncmp(tab->title, url, sizeof(tab->title) - 1) == 0);
+}
+
+TEST(test_long_address_is_drawn_on_one_line) {
+    static const char *const url = OFFLINE "a/long-address/that-does-not-fit/on-a-tab.html";
+    eb_browser_navigate(&b, url);
+    ASSERT_TITLE(url);
+    lv_obj_t *label = title_label();
+    ASSERT(strstr(lv_label_get_text(label), "...") != NULL);
+    ASSERT(lv_obj_get_height(label) == lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN)));
+}
+
+TEST(test_long_address_is_not_cut_inside_a_character) {
+    static const char *const chars[] = { "\xC3\xA9", "\xE2\x82\xAC", "\xF0\x9F\x98\x80" };
+    const size_t max = sizeof(b.tabs[0].title) - 1;
+    for (size_t c = 0; c < 3; c++) {
+        size_t len = strlen(chars[c]);
+        for (size_t before = 0; before <= len; before++) { /* bytes of it that fit */
+            char url[600];
+            memset(url, 'a', sizeof(url) - 1);
+            memcpy(url, OFFLINE, strlen(OFFLINE));
+            memcpy(url + max - before, chars[c], len);
+            url[sizeof(url) - 1] = '\0';
+            eb_browser_navigate(&b, url);
+            size_t want = before == len ? max : max - before;
+            ASSERT(strlen(title()) == want);
+            ASSERT(strncmp(title(), url, want) == 0);
+        }
+    }
 }
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px) {
@@ -192,14 +255,18 @@ int main(void) {
     RUN(test_page_without_a_title_shows_its_address);
     RUN(test_empty_title_shows_the_address);
     RUN(test_blank_title_shows_the_address);
+    RUN(test_line_breaks_in_a_title_become_spaces);
     RUN(test_page_that_is_not_html_shows_its_address);
     RUN(test_page_that_did_not_load_shows_its_address);
+    RUN(test_page_with_an_empty_body_shows_its_address);
     RUN(test_first_page_after_the_home_page);
     RUN(test_back_shows_the_title_again);
     RUN(test_bookmark_is_named_after_its_own_page);
     RUN(test_title_is_shown_in_reader_mode);
     RUN(test_loaded_page_has_no_loading_icon);
     RUN(test_long_address_is_cut_to_the_title_size);
+    RUN(test_long_address_is_drawn_on_one_line);
+    RUN(test_long_address_is_not_cut_inside_a_character);
 
     /* No eb_browser_deinit(): it would save bookmarks to the user's profile. */
     printf("\n%d passed, %d failed\n", s_pass, s_fail);
