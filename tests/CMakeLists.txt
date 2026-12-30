@@ -41,6 +41,19 @@ add_executable(test_input test_input.c)
 target_link_libraries(test_input PRIVATE eBrowser_input)
 add_test(NAME test_input COMMAND test_input)
 
+# Runs the desktop entry point, port/sdl2/main_sdl2.c, against the small SDL
+# stand-in in tests/fake_sdl2, so neither SDL2 nor a screen is needed. HOME
+# keeps the user's bookmarks and settings out of the test.
+if(TARGET eBrowser_browser)
+    add_executable(test_sdl2_pointer test_sdl2_pointer.c)
+    target_include_directories(test_sdl2_pointer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_sdl2)
+    target_link_libraries(test_sdl2_pointer PRIVATE eBrowser_browser)
+    add_test(NAME test_sdl2_pointer COMMAND test_sdl2_pointer)
+    set_tests_properties(test_sdl2_pointer PROPERTIES
+        TIMEOUT 60
+        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+
 add_executable(test_platform test_platform.c)
 target_link_libraries(test_platform PRIVATE eBrowser_platform)
 add_test(NAME test_platform COMMAND test_platform)
