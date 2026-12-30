@@ -84,6 +84,21 @@ describe('clearing browsing data', () => {
     expect(screen.getByText(/^Cookies, form data and site permissions are kept by the browser/)).toBeTruthy();
   });
 
+  it('waits for every cache before it reports a failure', async () => {
+    let finish: (deleted: boolean) => void = () => {};
+    const slow = new Promise<boolean>(resolve => { finish = resolve; });
+    vi.stubGlobal('caches', {
+      keys: async () => ['bad', 'slow'],
+      delete: (name: string) => (name === 'bad' ? Promise.reject(new Error('blocked')) : slow),
+    });
+    const done = vi.fn();
+    const result = clearBrowsingData(['Cache']).then(r => { done(); return r; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(done).not.toHaveBeenCalled();
+    finish(true);
+    expect(await result).toEqual({ type: 'error', message: 'Cache could not be cleared' });
+  });
+
   it('says that nothing was cleared when all of it failed', async () => {
     deleteCache.mockRejectedValueOnce(new Error('blocked'));
     for (const name of TABLES) vi.mocked(db[name].clear).mockRejectedValue(new Error('blocked'));

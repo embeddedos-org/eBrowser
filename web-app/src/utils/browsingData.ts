@@ -16,7 +16,9 @@ const CLEAR = {
     if (!('caches' in window)) return;
     // The precache holds the files of eBrowser itself, for use without a connection
     const names = (await caches.keys()).filter(name => !name.includes('precache'));
-    await Promise.all(names.map(name => caches.delete(name)));
+    // Wait for all of them, so that none is still being deleted when the result is shown
+    const results = await Promise.allSettled(names.map(name => caches.delete(name)));
+    if (results.some(result => result.status === 'rejected')) throw new Error('A cache could not be deleted');
   },
   Passwords: () => db.passwords.clear(),
 };
