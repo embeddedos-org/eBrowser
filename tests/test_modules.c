@@ -50,10 +50,23 @@ TEST(test_cookie_identity_includes_the_path) {
     ASSERT(eb_cookie_jar_count(&jar) == 2);
     ASSERT(strcmp(jar.cookies[0].value, "root") == 0);
     ASSERT(strcmp(jar.cookies[1].value, "app2") == 0);
+    /* Neither an empty path nor one without a slash is a path of its own */
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=root2; Path=", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=root3; Path=app", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=app3; Path= /app ; Secure", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == 2);
+    ASSERT(strcmp(jar.cookies[0].value, "root3") == 0);
+    ASSERT(strcmp(jar.cookies[1].value, "app3") == 0 && jar.cookies[1].secure);
+    /* A path that is too long is cut off */
+    static char longest[EB_COOKIE_MAX_PATH * 2];
+    memset(longest, 'x', sizeof(longest) - 1);
+    memcpy(longest, "id=l; Path=/", 12);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, longest, "example.net"));
+    ASSERT(strlen(jar.cookies[2].path) == EB_COOKIE_MAX_PATH - 1);
     /* Without a path, all of them are meant */
     ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=other", "example.org"));
     ASSERT(eb_cookie_jar_remove(&jar, "id", "example.com"));
-    ASSERT(eb_cookie_jar_count(&jar) == 1);
+    ASSERT(eb_cookie_jar_count(&jar) == 2);
     ASSERT(!eb_cookie_jar_remove(&jar, "id", "example.com"));
 }
 
@@ -67,6 +80,8 @@ TEST(test_cookies_are_sent_only_below_their_path) {
         {"/app/", "https://example.com/app/x", 1},     {"/app/", "https://example.com/app", 0},
         {"/", "https://example.com", 1},               {"/", "https://example.com/page", 1},
         {"", "https://example.com/page", 1},           {"app", "https://example.com/page", 1},
+        {"/app ; Secure", "https://example.com/app", 1}, {"  /app\t", "https://example.com/app", 1},
+        {" /app ", "https://example.com/page", 0},     {" ; Secure", "https://example.com/page", 1},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         static eb_cookie_jar_t jar;

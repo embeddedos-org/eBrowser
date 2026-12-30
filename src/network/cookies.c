@@ -6,6 +6,17 @@
 #include <ctype.h>
 #include <time.h>
 
+/* The value of a Path attribute, without the spaces around it. One that does not
+ * start with '/' stands for the default path (RFC 6265 5.2.4). */
+static void set_path(char *path, const char *value, size_t len) {
+    while (len > 0 && isspace((unsigned char)*value)) { value++; len--; }
+    while (len > 0 && isspace((unsigned char)value[len - 1])) len--;
+    if (len == 0 || *value != '/') { value = "/"; len = 1; }
+    if (len >= EB_COOKIE_MAX_PATH) len = EB_COOKIE_MAX_PATH - 1;
+    memcpy(path, value, len);
+    path[len] = '\0';
+}
+
 void eb_cookie_jar_init(eb_cookie_jar_t *jar) { if (jar) memset(jar, 0, sizeof(eb_cookie_jar_t)); }
 
 bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, const char *domain) {
@@ -29,7 +40,7 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
         if (!*p) break;
         if (strncasecmp(p, "Secure", 6) == 0) { c.secure = true; p += 6; }
         else if (strncasecmp(p, "HttpOnly", 8) == 0) { c.http_only = true; p += 8; }
-        else if (strncasecmp(p, "Path=", 5) == 0) { p += 5; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l >= EB_COOKIE_MAX_PATH) l = EB_COOKIE_MAX_PATH-1; memset(c.path,0,sizeof(c.path)); strncpy(c.path, p, l); p += l; }
+        else if (strncasecmp(p, "Path=", 5) == 0) { p += 5; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); set_path(c.path, p, l); p += l; }
         else if (strncasecmp(p, "Domain=", 7) == 0) { p += 7; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l >= EB_COOKIE_MAX_DOMAIN) l = EB_COOKIE_MAX_DOMAIN-1; memset(c.domain,0,sizeof(c.domain)); strncpy(c.domain, p, l); p += l; }
         else if (strncasecmp(p, "Max-Age=", 8) == 0) { p += 8; c.expires = (int64_t)time(NULL) + atoi(p); while (*p && *p != ';') p++; }
         else if (strncasecmp(p, "SameSite=", 9) == 0) { p += 9; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l > 15) l = 15; strncpy(c.same_site, p, l); p += l; }
@@ -50,7 +61,7 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
  * /app and /app/x, but not /apple. */
 static bool path_matches(const char *path, const char *url) {
     size_t len = strlen(path);
-    if (path[0] != '/' || len == 1) return true;
+    if (len <= 1) return true;
     const char *host = strstr(url, "://");
     host = host ? host + 3 : url;
     const char *req = host + strcspn(host, "/?#");
