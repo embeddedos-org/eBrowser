@@ -50,6 +50,50 @@ TEST(test_cookie_identity_includes_the_path) {
     ASSERT(eb_cookie_jar_count(&jar) == 2);
     ASSERT(strcmp(jar.cookies[0].value, "root") == 0);
     ASSERT(strcmp(jar.cookies[1].value, "app2") == 0);
+    /* Without a path, all of them are meant */
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=other", "example.org"));
+    ASSERT(eb_cookie_jar_remove(&jar, "id", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == 1);
+    ASSERT(!eb_cookie_jar_remove(&jar, "id", "example.com"));
+}
+
+TEST(test_cookies_are_sent_only_below_their_path) {
+    static const struct { const char *path, *url; int sent; } cases[] = {
+        {"/app", "https://example.com/app", 1},        {"/app", "https://example.com/app/x?y=1", 1},
+        {"/app", "https://example.com/app?x", 1},      {"/app", "https://example.com/app#x", 1},
+        {"/app", "https://example.com/page", 0},       {"/app", "https://example.com/apple", 0},
+        {"/app", "https://example.com", 0},            {"/app", "https://example.com?u=/app", 0},
+        {"/app", "https://example.com/page?u=/app", 0}, {"/app", "https://example.com/App", 0},
+        {"/app/", "https://example.com/app/x", 1},     {"/app/", "https://example.com/app", 0},
+        {"/", "https://example.com", 1},               {"/", "https://example.com/page", 1},
+        {"", "https://example.com/page", 1},           {"app", "https://example.com/page", 1},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        static eb_cookie_jar_t jar;
+        char header[64], out[64];
+        eb_cookie_jar_init(&jar);
+        snprintf(header, sizeof(header), "id=1; Path=%s", cases[i].path);
+        ASSERT(eb_cookie_jar_parse_set_cookie(&jar, header, "example.com"));
+        ASSERT(eb_cookie_jar_get_for_url(&jar, cases[i].url, true, out, sizeof(out)) == cases[i].sent);
+    }
+}
+
+TEST(test_cookies_rejected_header_and_full_jar) {
+    static eb_cookie_jar_t jar;
+    char header[64];
+    eb_cookie_jar_init(&jar);
+    for (int i = 0; i < EB_COOKIE_JAR_SIZE; i++) {
+        snprintf(header, sizeof(header), "id=%d; Path=/%d", i, i);
+        ASSERT(eb_cookie_jar_parse_set_cookie(&jar, header, "example.com"));
+    }
+    ASSERT(!eb_cookie_jar_parse_set_cookie(&jar, "no name and value", "example.com"));
+    ASSERT(!eb_cookie_jar_parse_set_cookie(&jar, "id=more; Path=/more", "example.com"));
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "id=new; Path=/5", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == EB_COOKIE_JAR_SIZE);
+    for (int i = 0; i < EB_COOKIE_JAR_SIZE; i++) {
+        snprintf(header, sizeof(header), "%d", i);
+        ASSERT(strcmp(jar.cookies[i].value, i == 5 ? "new" : header) == 0);
+    }
 }
 
 TEST(test_js_timers) {
@@ -227,6 +271,8 @@ int main(void) {
     RUN(test_js_console_log);
     RUN(test_js_eval_console);
     RUN(test_cookie_identity_includes_the_path);
+    RUN(test_cookies_are_sent_only_below_their_path);
+    RUN(test_cookies_rejected_header_and_full_jar);
     RUN(test_js_timers);
     RUN(test_cache_basic);
     RUN(test_cache_reuses_freed_slots);
