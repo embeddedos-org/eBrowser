@@ -99,6 +99,15 @@ TEST(test_svg_parse_viewbox) {
     ASSERT(svg.height == 200);
 }
 
+TEST(test_svg_close_second_subpath) {
+    const char *s = "<svg><path d=\"M1 2 L10 0 Z m50 50 l10 0 z l1 1\"/></svg>";
+    static const int want[][2] = {{1, 2}, {10, 0}, {1, 2}, {51, 52}, {61, 52}, {51, 52}, {52, 53}};
+    eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 1 && svg.shapes[0].data.path.count == 7);
+    for (int i = 0; i < 7; i++) ASSERT(svg.shapes[0].data.path.points[i].x == want[i][0] && svg.shapes[0].data.path.points[i].y == want[i][1]);
+}
+
 TEST(test_svg_parse_multiple_shapes) {
     const char *s =
         "<svg width=\"200\" height=\"200\">"
@@ -170,6 +179,7 @@ int main(void) {
     RUN(test_svg_parse_path_basic);
     RUN(test_svg_parse_viewbox);
     RUN(test_svg_parse_multiple_shapes);
+    RUN(test_svg_close_second_subpath);
     RUN(test_svg_default_fill);
     RUN(test_svg_attr_whole_names);
     RUN(test_svg_attr_name_inside_value);

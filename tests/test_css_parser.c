@@ -85,6 +85,20 @@ TEST(test_named_colors) {
     }
 }
 
+TEST(test_selector_list_matches_every_selector) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "h1, .note,#x { color: red; } p{color:blue}";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 4);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", NULL, "note").color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", "x", NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).color.b == 255);
+    ASSERT(ss.rules[0].specificity == 1 && ss.rules[1].specificity == 10 && ss.rules[2].specificity == 100);
+}
+
 TEST(test_color_transparent) {
     eb_color_t c = eb_css_parse_color("transparent");
     ASSERT(c.a == 0);
@@ -296,6 +310,16 @@ TEST(test_resolve_id_selector) {
     eb_css_parse(&ss, css, strlen(css));
     eb_computed_style_t s = eb_css_resolve_style(&ss, "div", "header", NULL);
     ASSERT(s.background_color.r == 0x33);
+}
+
+TEST(test_width_and_height_that_are_not_lengths) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "width: fit-content; height: calc(100% - 20px)");
+    ASSERT(s.width_auto && s.height_auto);
+    eb_css_apply_inline_style(&s, "width: 50px; width: inherit; width: -5px; height: 0");
+    ASSERT(!s.width_auto && s.width == 50 && !s.height_auto && s.height == 0);
+    eb_css_apply_inline_style(&s, "width: Max-Content; height: auto");
+    ASSERT(s.width_auto && s.height_auto);
 }
 
 TEST(test_resolve_class_selector) {
@@ -545,6 +569,7 @@ int main(void) {
     RUN(test_hex_3digit);
     RUN(test_inheritance_keeps_tag_defaults_and_rules);
     RUN(test_named_colors);
+    RUN(test_selector_list_matches_every_selector);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
     RUN(test_color_null);
@@ -575,6 +600,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_width_and_height_that_are_not_lengths);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);

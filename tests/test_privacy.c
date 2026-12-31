@@ -184,6 +184,20 @@ TEST(test_referrer_fails_closed_when_full_url_is_too_long) {
     eb_priv_destroy(&p);
 }
 
+TEST(test_normal_mode_restores_settings) {
+    static eb_privacy_t p;
+    eb_priv_init(&p);
+    eb_priv_set_mode(&p, EB_PRIV_TOR_MODE);
+    eb_priv_set_mode(&p, EB_PRIV_NORMAL);
+    ASSERT(p.cookie_policy == EB_COOKIE_BLOCK_THIRD_PARTY);
+    ASSERT(p.clear_on_exit == false);
+    ASSERT(p.fpi_enabled == false);
+    ASSERT(p.storage_partition == false);
+    ASSERT(eb_priv_should_allow_cookie(&p, "a.com", "a.com", false) == true);
+    eb_priv_set_mode(&p, EB_PRIV_INCOGNITO);
+    ASSERT(p.clear_on_exit == true);
+}
+
 TEST(test_referrer_full_copies_complete_url) {
     eb_privacy_t p;
     eb_priv_init(&p);
@@ -370,6 +384,19 @@ TEST(test_tb_stats) {
     eb_tb_destroy(&tb);
 }
 
+TEST(test_clean_url_keeps_fragment) {
+    static eb_privacy_t p;
+    eb_priv_init(&p);
+    char out[128] = {0};
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/d?utm_source=x#ch-2", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.com/d#ch-2") == 0);
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/d?a=1&fbclid=x#s?t=1&u", out, sizeof(out)) == 1);
+    ASSERT(strcmp(out, "https://a.com/d?a=1#s?t=1&u") == 0);
+    memset(out, 0, sizeof(out));
+    ASSERT(eb_priv_clean_url(&p, "https://a.com/#/r?utm_source=x", out, sizeof(out)) == 0);
+    ASSERT(strcmp(out, "https://a.com/#/r?utm_source=x") == 0);
+}
+
 int main(void) {
     printf("=== Privacy & Tracker Blocker Tests ===\n");
     RUN(test_priv_init); RUN(test_tracking_params_default);
@@ -378,10 +405,12 @@ int main(void) {
     RUN(test_cookie_policy_block_third_party); RUN(test_cookie_policy_block_all);
     RUN(test_incognito_mode); RUN(test_tor_mode);
     RUN(test_cookie_exception);
+    RUN(test_normal_mode_restores_settings);
     RUN(test_referrer_none); RUN(test_referrer_origin_only); RUN(test_referrer_origin_only_truncation);
     RUN(test_referrer_origin_only_fails_closed_when_too_long);
     RUN(test_referrer_fails_closed_when_full_url_is_too_long);
     RUN(test_referrer_full_copies_complete_url);
+    RUN(test_clean_url_keeps_fragment);
     RUN(test_referrer_unknown_policy_fails_closed);
     RUN(test_referrer_rejects_zero_length_buffer);
     RUN(test_exceptions); RUN(test_header_injection);
