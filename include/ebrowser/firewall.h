@@ -31,6 +31,7 @@ typedef struct {
     char blocklist[EB_FW_MAX_BLOCKLIST][EB_FW_MAX_DOMAIN]; int bl_count;
     bool force_https, block_mixed, block_nonstandard_ports, enabled;
     uint64_t total_blocked, total_allowed;
+    uint64_t total_throttled, total_upgraded;
 } eb_firewall_t;
 
 void           eb_fw_init(eb_firewall_t *fw);

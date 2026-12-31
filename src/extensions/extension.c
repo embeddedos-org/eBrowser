@@ -299,6 +299,8 @@ bool eb_ext_storage_get(eb_extension_t *e, const char *key, char *val, size_t ma
 bool eb_ext_storage_set(eb_extension_t *e, const char *key, const char *val) {
     if (!e || !key || !val) return false;
     if (!(e->permissions & EB_PERM_STORAGE)) return false;
+    if (strlen(key) >= sizeof(e->storage[0].key) ||
+        strlen(val) >= sizeof(e->storage[0].value)) return false;
     for (int i = 0; i < e->storage_count; i++)
         if (strcmp(e->storage[i].key, key) == 0) {
             strncpy(e->storage[i].value, val, EB_EXT_MAX_STORAGE_VAL-1); return true;

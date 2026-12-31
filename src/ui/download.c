@@ -37,7 +37,12 @@ int eb_dl_start(eb_download_mgr_t *dm, const char *url, const char *fn) {
          * part of the path, and a '/' inside them does not start a segment. */
         size_t path_len = strcspn(url, "?#");
         const char *last = NULL;
-        for (size_t i = 0; i < path_len; i++) if (url[i] == '/') last = url + i;
+        /* The slashes before a host are not part of the path. They follow the
+         * scheme ("https://host") or start the URL ("//host"). */
+        size_t from = strspn(url, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.");
+        if (from > 0 && strncmp(url + from, "://", 3) == 0) from += 3;
+        else from = strncmp(url, "//", 2) == 0 ? 2 : 0;
+        for (size_t i = from; i < path_len; i++) if (url[i] == '/') last = url + i;
         size_t name_len = last ? (size_t)(url + path_len - (last + 1)) : 0;
         if (name_len > 0) {
             if (name_len > EB_DL_NAME_MAX-1) name_len = EB_DL_NAME_MAX-1;
@@ -70,6 +75,7 @@ bool eb_dl_resume(eb_download_mgr_t *dm, int id) {
 
 bool eb_dl_cancel(eb_download_mgr_t *dm, int id) {
     eb_download_t *d = find_dl(dm, id); if (!d) return false;
+    if (d->state == EB_DL_COMPLETE || d->state == EB_DL_CANCELLED) return false; /* nothing to stop */
     if (d->state == EB_DL_DOWNLOADING) dm->active_count--;
     d->state = EB_DL_CANCELLED; return true;
 }

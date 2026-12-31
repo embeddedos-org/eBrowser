@@ -86,11 +86,9 @@ bool eb_dns_is_rebind_attack(const eb_dns_record_t *r) {
 int eb_dns_resolve_doh(eb_dns_security_t *d, const char *name,
                         eb_dns_type_t type, eb_dns_record_t *r) {
     if (!d || !name || !r) return -1;
-    /* Check cache first */
-    if (eb_dns_cache_lookup(d, name, type, r)) return 0;
-    d->queries++;
     /* In production: send DNS wireformat query over HTTPS POST to DoH server.
-       For now, fall through to system resolver as fallback. */
+       For now, fall through to system resolver as fallback. It checks the
+       cache and counts the query. */
     return eb_dns_resolve(d, name, type, r);
 }
 
