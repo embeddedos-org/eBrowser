@@ -815,17 +815,19 @@ static void render_chrome_page(eb_browser_t *b, const char *url) {
     if (!b || !b->page_area) return;
     lv_obj_clean(b->page_area);
 
-    if (strcmp(url, "chrome://settings") == 0) {
-        eb_settings_render(b->page_area);
-        return;
-    }
-
     lv_obj_t *cont = lv_obj_create(b->page_area);
     lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_pad_all(cont, 24, LV_PART_MAIN);
     lv_obj_set_style_bg_color(cont, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_border_width(cont, 0, LV_PART_MAIN);
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+
+    /* eb_settings_render() sets the padding and flow of the object it gets.
+     * page_area outlives the page, so it would keep them for the next one. */
+    if (strcmp(url, "chrome://settings") == 0) {
+        eb_settings_render(cont);
+        return;
+    }
 
     lv_obj_t *h = lv_label_create(cont);
     lv_obj_set_style_text_color(h, EB_COL_BLUE, LV_PART_MAIN);

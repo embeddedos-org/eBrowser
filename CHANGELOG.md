@@ -8,6 +8,10 @@
   - A border is `border-width` pixels thick instead of one pixel more, and a background or
     border no longer covers an extra column and row to the right of and below its box.
 
+- **Browser: pages keep their place after the Settings page was open**
+  - The page after chrome://settings, and every page after that, was drawn 24 pixels too far
+    right and down. The Settings page now has its own container, like the other built-in pages.
+
 - **Bookmarks: a malformed bookmarks file can no longer silently lose bookmarks (#67)**
   - `eb_bm_load()` now reports a partial load (returns `-2`, with the bad lines counted in
     `load_errors`) instead of silently skipping records, and the browser logs the damage

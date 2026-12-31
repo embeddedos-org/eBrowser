@@ -27,6 +27,16 @@ if(TARGET eBrowser_render)
     add_test(NAME test_render COMMAND test_render)
 endif()
 
+# Drives the browser shell on a headless LVGL display, away from the user's
+# bookmarks and settings (see test_browser_history).
+if(TARGET eBrowser_browser)
+    add_executable(test_browser_page_area test_browser_page_area.c)
+    target_link_libraries(test_browser_page_area PRIVATE eBrowser_browser)
+    add_test(NAME test_browser_page_area COMMAND test_browser_page_area)
+    set_tests_properties(test_browser_page_area PROPERTIES
+        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+
 add_executable(test_url test_url.c)
 target_link_libraries(test_url PRIVATE eBrowser_network)
 add_test(NAME test_url COMMAND test_url)
