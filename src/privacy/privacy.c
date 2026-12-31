@@ -59,7 +59,10 @@ void eb_priv_set_mode(eb_privacy_t *p, eb_priv_mode_t m) {
         /* Explicit, not inherited from init: re-entering Normal after a
          * stricter mode restores the decided Normal referrer policy,
          * exactly as the AFP ladder re-applies its level per mode. */
-        p->referrer_policy = EB_REF_ORIGIN_ONLY; break;
+        p->referrer_policy = EB_REF_ORIGIN_ONLY;
+        p->cookie_policy = EB_COOKIE_BLOCK_THIRD_PARTY;
+        p->fpi_enabled = p->storage_partition = false;
+        p->clear_on_exit = false; break;
     }
     eb_afp_set_level(&p->afp, eb_priv_afp_for_mode(m));
 }
