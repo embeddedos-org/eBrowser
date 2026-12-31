@@ -11,9 +11,14 @@ static int next_event(SDL_Event *ev);
 
 #define main ebrowser_main
 #define SDL_PollEvent next_event
+#define eb_browser_deinit skip_browser_deinit
 #include "../port/sdl2/main_sdl2.c"
+#undef eb_browser_deinit
 #undef SDL_PollEvent
 #undef main
+
+/* The real one saves bookmarks and settings to the user's profile. */
+void skip_browser_deinit(eb_browser_t *browser) { (void)browser; }
 
 /* The port layer provides this for the real browser; the test opens nothing. */
 bool eb_platform_open_url_in_system_browser(const char *url) {
