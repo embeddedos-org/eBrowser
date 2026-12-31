@@ -35,6 +35,14 @@ static bool s_store_open = false;
 
 static void resolve_settings_path(char *out, size_t outsz) {
 #if defined(_WIN32)
+    /* APPDATA first, like the bookmarks, so both files are in one folder. */
+    const char *env = getenv("APPDATA");
+    if (env && *env) {
+        snprintf(out, outsz, "%s\\eBrowser", env);
+        CreateDirectoryA(out, NULL);
+        snprintf(out, outsz, "%s\\eBrowser\\settings.kv", env);
+        return;
+    }
     char appdata[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata))) {
         snprintf(out, outsz, "%s\\eBrowser", appdata);
