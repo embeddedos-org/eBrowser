@@ -85,6 +85,20 @@ TEST(test_named_colors) {
     }
 }
 
+TEST(test_selector_list_matches_every_selector) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "h1, .note,#x { color: red; } p{color:blue}";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 4);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", NULL, "note").color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", "x", NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).color.b == 255);
+    ASSERT(ss.rules[0].specificity == 1 && ss.rules[1].specificity == 10 && ss.rules[2].specificity == 100);
+}
+
 TEST(test_color_transparent) {
     eb_color_t c = eb_css_parse_color("transparent");
     ASSERT(c.a == 0);
@@ -555,6 +569,7 @@ int main(void) {
     RUN(test_hex_3digit);
     RUN(test_inheritance_keeps_tag_defaults_and_rules);
     RUN(test_named_colors);
+    RUN(test_selector_list_matches_every_selector);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
     RUN(test_color_null);
