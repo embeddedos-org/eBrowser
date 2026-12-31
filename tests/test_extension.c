@@ -2,6 +2,7 @@
 #include "eBrowser/extension.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
@@ -47,6 +48,22 @@ TEST(test_parse_manifest_basic) {
     ASSERT((ext.permissions & EB_PERM_COOKIES) == 0);
     ASSERT(ext.installed == true);
     ASSERT(ext.enabled == true);
+}
+
+TEST(test_storage_rejects_long_entries) {
+    static eb_extension_t ext;
+    memset(&ext, 0, sizeof(ext));
+    ext.permissions = EB_PERM_STORAGE;
+    static char big[EB_EXT_MAX_STORAGE_VAL + 1];
+    memset(big, 'v', sizeof(big) - 1);
+    ASSERT(eb_ext_storage_set(&ext, "k", "old") == true);
+    ASSERT(eb_ext_storage_set(&ext, "k", big) == false);
+    ASSERT(strcmp(ext.storage[0].value, "old") == 0);
+    big[128] = '\0';
+    ASSERT(eb_ext_storage_set(&ext, big, "v") == false);
+    big[127] = '\0';
+    ASSERT(eb_ext_storage_set(&ext, big, "v") == true);
+    ASSERT(ext.storage_count == 2);
 }
 
 TEST(test_parse_manifest_id_gen) {
@@ -211,6 +228,7 @@ int main(void) {
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
+    RUN(test_storage_rejects_long_entries);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);
