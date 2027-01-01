@@ -95,9 +95,9 @@ eb_fw_action_t eb_fw_check(eb_firewall_t *fw, const char *url,
                             const char *dom, uint16_t port, eb_fw_proto_t proto) {
     if (!fw || !fw->enabled) return EB_FW_ALLOW;
     if (dom && eb_fw_is_blocked(fw, dom)) { fw->total_blocked++; return EB_FW_BLOCK; }
-    if (fw->force_https && proto == EB_FW_PROTO_HTTP) { fw->total_blocked++; return EB_FW_UPGRADE_HTTPS; }
+    if (fw->force_https && proto == EB_FW_PROTO_HTTP) { fw->total_upgraded++; return EB_FW_UPGRADE_HTTPS; }
     if (fw->block_nonstandard_ports && port != 80 && port != 443 && port != 8080 && port != 8443 && port != 0) { fw->total_blocked++; return EB_FW_BLOCK; }
-    if (dom && !eb_fw_check_rate(fw, dom)) { fw->total_blocked++; return EB_FW_THROTTLE; }
+    if (dom && !eb_fw_check_rate(fw, dom)) { fw->total_throttled++; return EB_FW_THROTTLE; }
     for (int i = 0; i < fw->rule_count; i++) {
         eb_fw_rule_t *r = &fw->rules[i];
         if (!r->enabled) continue;
@@ -106,7 +106,13 @@ eb_fw_action_t eb_fw_check(eb_firewall_t *fw, const char *url,
         if (r->match_type == EB_FW_EXACT) m = dom && strcasecmp(r->pattern, dom) == 0;
         else if (r->match_type == EB_FW_WILDCARD) m = dom && eb_fw_wildcard_match(r->pattern, dom);
         else if (r->match_type == EB_FW_PORT_RANGE) m = port >= r->port_min && port <= r->port_max;
-        if (m) { r->hits++; if (r->action == EB_FW_BLOCK) fw->total_blocked++; else fw->total_allowed++; return r->action; }
+        if (m) { r->hits++;
+            if (r->action == EB_FW_BLOCK) fw->total_blocked++;
+            else if (r->action == EB_FW_THROTTLE) fw->total_throttled++;
+            else if (r->action == EB_FW_UPGRADE_HTTPS) fw->total_upgraded++;
+            else fw->total_allowed++;
+            return r->action;
+        }
     }
     fw->total_allowed++; return EB_FW_ALLOW;
 }
@@ -137,7 +143,8 @@ bool eb_fw_check_rate(eb_firewall_t *fw, const char *dom) {
 
 void eb_fw_get_stats(const eb_firewall_t *fw, eb_fw_stats_t *s) {
     if (!fw || !s) return;
-    s->total_requests = fw->total_blocked + fw->total_allowed;
+    s->total_requests = fw->total_blocked + fw->total_allowed +
+                        fw->total_throttled + fw->total_upgraded;
     s->blocked = fw->total_blocked; s->allowed = fw->total_allowed;
-    s->throttled = s->https_upgrades = 0;
+    s->throttled = fw->total_throttled; s->https_upgrades = fw->total_upgraded;
 }

@@ -332,6 +332,20 @@ TEST(test_parse_comments_preserved) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_tag_name_ends_at_space_slash_or_gt) {
+    const char *html = "<o:p>x</o:p><b:if cond='1'>y</b:if><my-custom-element-with-a-long-nameid=x>z</p>";
+    eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
+    ASSERT(doc != NULL);
+    ASSERT(doc->child_count == 3);
+    ASSERT(strcmp(doc->children[0]->tag, "o:p") == 0);
+    ASSERT(doc->children[0]->attr_count == 0);
+    ASSERT(strcmp(doc->children[1]->tag, "b:if") == 0);
+    ASSERT(doc->children[1]->attr_count == 1);
+    ASSERT(strcmp(doc->children[2]->tag, "my-custom-element-with-a-long-n") == 0);
+    ASSERT(doc->children[2]->attr_count == 0);
+    eb_dom_destroy(doc);
+}
+
 TEST(test_parse_inline_styles) {
     const char *html = "<div style=\"color:red;background:#fff;margin:10px\">Styled</div>";
     eb_dom_node_t *doc = eb_html_parse(html, strlen(html));
@@ -458,6 +472,20 @@ TEST(test_parse_lt_in_text_keeps_text) {
     eb_dom_destroy(doc);
 }
 
+TEST(test_comment_endings) {
+    static const char *const pages[] = {
+        "<!--><p>text</p>", "<!---><p>text</p>", "<!----><p>text</p>", "<!-- a --!><p>text</p>", "<!-- a > b --><p>text</p>"
+    };
+    for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
+        eb_dom_node_t *doc = eb_html_parse(pages[i], strlen(pages[i]));
+        ASSERT(doc != NULL);
+        ASSERT(doc->child_count == 2);
+        ASSERT(doc->children[0]->type == EB_NODE_COMMENT);
+        ASSERT(strcmp(doc->children[1]->tag, "p") == 0);
+        eb_dom_destroy(doc);
+    }
+}
+
 int main(void) {
     printf("=== HTML Parser Tests ===\n");
     RUN(test_tokenizer_empty);
@@ -467,6 +495,7 @@ int main(void) {
     RUN(test_tokenizer_self_closing);
     RUN(test_tokenizer_void_auto_close);
     RUN(test_tokenizer_doctype);
+    RUN(test_tag_name_ends_at_space_slash_or_gt);
     RUN(test_tokenizer_comment);
     RUN(test_tokenizer_attributes_double_quotes);
     RUN(test_tokenizer_attributes_single_quotes);
@@ -482,6 +511,7 @@ int main(void) {
     RUN(test_parse_void_elements_in_context);
     RUN(test_parse_list);
     RUN(test_parse_table);
+    RUN(test_comment_endings);
     RUN(test_parse_form);
     RUN(test_parse_comments_preserved);
     RUN(test_parse_inline_styles);
