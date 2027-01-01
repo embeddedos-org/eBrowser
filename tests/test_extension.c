@@ -45,6 +45,23 @@ TEST(test_manifest_bom_and_comments) {
     ASSERT(strcmp(ext.name, "Y") == 0);
 }
 
+TEST(test_ports_are_reused) {
+    static eb_ext_manager_t mgr;
+    eb_ext_mgr_init(&mgr, "/tmp");
+    strcpy(mgr.extensions[0].id, "ext_a"); mgr.extensions[0].enabled = true;
+    strcpy(mgr.extensions[1].id, "ext_b"); mgr.extensions[1].enabled = true;
+    mgr.count = 2;
+    int keep = eb_ext_connect(&mgr, "ext_a", "ext_b", "keep");
+    for (int i = 0; i < EB_EXT_MAX_PORTS * 2; i++) {
+        int port = eb_ext_connect(&mgr, "ext_a", "ext_b", "c");
+        ASSERT(port > 0);
+        ASSERT(port != keep);
+        eb_ext_disconnect(&mgr, port);
+        ASSERT(eb_ext_post_message(&mgr, port, "x") == false);
+    }
+    ASSERT(eb_ext_post_message(&mgr, keep, "x") == true);
+}
+
 TEST(test_mgr_init) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp/extensions");
@@ -264,6 +281,7 @@ int main(void) {
     RUN(test_manifest_requires_name);
     RUN(test_manifest_nested_keys);
     RUN(test_manifest_bom_and_comments);
+    RUN(test_ports_are_reused);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
