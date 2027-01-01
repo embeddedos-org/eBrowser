@@ -67,12 +67,11 @@ static bool tag_opens_at(eb_tokenizer_t *tok, size_t pos) {
 
 static void parse_tag_name(eb_tokenizer_t *tok, char *out, size_t max) {
     size_t i = 0;
-    while (tok->pos < tok->len && i < max - 1) {
+    while (tok->pos < tok->len) {
         char c = peek(tok);
-        if (isalnum((unsigned char)c) || c == '-' || c == '_') {
-            out[i++] = (char)tolower((unsigned char)c);
-            advance(tok);
-        } else break;
+        if (isspace((unsigned char)c) || c == '/' || c == '>') break;
+        advance(tok);
+        if (i < max - 1) out[i++] = (char)tolower((unsigned char)c);
     }
     out[i] = '\0';
 }
@@ -142,8 +141,12 @@ eb_html_token_t eb_tokenizer_next(eb_tokenizer_t *tok) {
             tok->pos += 3;
             token.type = EB_TOK_COMMENT;
             size_t ti = 0;
+            /* "<!-->" and "<!--->" are complete, empty comments. */
+            if (starts_with(tok, ">")) { tok->pos += 1; return token; }
+            if (starts_with(tok, "->")) { tok->pos += 2; return token; }
             while (tok->pos < tok->len) {
                 if (starts_with(tok, "-->")) { tok->pos += 3; break; }
+                if (starts_with(tok, "--!>")) { tok->pos += 4; break; }
                 char c = advance(tok);
                 if (ti < EB_DOM_MAX_TEXT_LEN - 1) token.text[ti++] = c;
             }
