@@ -114,27 +114,43 @@ static void parse_path_data(const char *d, eb_svg_point_t *out, int *count, int 
     }
 }
 
+/* Elements whose content is drawn only where something refers to it. */
+static bool holds_definitions(const char *tag) {
+    static const char *const tags[] = {"defs","clippath","mask","symbol","pattern","marker",NULL};
+    for (int i = 0; tags[i]; i++) if (strcmp(tag, tags[i]) == 0) return true;
+    return false;
+}
+
 bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
     if (!svg||!content||len==0) return false;
     memset(svg, 0, sizeof(eb_svg_element_t));
     svg->width = 300; svg->height = 150;
     const char *p = content, *end = content + len;
+    int in_definitions = 0;
     while (p < end) {
         if (*p != '<') { p++; continue; }
         p++; if (p >= end) break;
         if (end-p>=3&&strncmp(p,"!--",3)==0) { p+=3; while(p<end&&!(end-p>=3&&strncmp(p,"-->",3)==0)) p++; continue; }
+        if (*p=='/') {
+            char name[32]={0}; size_t ni=0;
+            for (const char *q=p+1; q<end&&ni<sizeof(name)-1&&isalnum((unsigned char)*q); q++) name[ni++]=(char)tolower((unsigned char)*q);
+            if (in_definitions>0&&holds_definitions(name)) in_definitions--;
+        }
         if (*p=='/'||*p=='!') { while(p<end&&*p!='>') p++; if(p<end) p++; continue; }
         char tag[32]={0}; size_t ti=0;
         while(p<end&&ti<sizeof(tag)-1&&(isalnum((unsigned char)*p)||*p=='-'||*p=='_')) tag[ti++]=(char)tolower((unsigned char)*p++);
         tag[ti]='\0';
         const char *tcs=p; while(p<end&&*p!='>') p++; const char *tce=p; if(p<end) p++;
         if (strcmp(tag,"svg")==0) {
+            if (in_definitions>0) continue;   /* not the size of this picture */
             svg->width=get_int_attr(tcs,tce,"width",300); svg->height=get_int_attr(tcs,tce,"height",150);
             char vb[128];
             if(find_attr(tcs,tce,"viewBox",vb,sizeof(vb))||find_attr(tcs,tce,"viewbox",vb,sizeof(vb)))
                 sscanf(vb,"%d %d %d %d",&svg->viewbox_x,&svg->viewbox_y,&svg->viewbox_width,&svg->viewbox_height);
             continue;
         }
+        if (holds_definitions(tag)&&tce[-1]!='/') in_definitions++;
+        if (in_definitions>0) continue;
         if (svg->shape_count>=EB_SVG_MAX_SHAPES) continue;
         eb_svg_shape_t *sh = &svg->shapes[svg->shape_count];
         memset(sh, 0, sizeof(eb_svg_shape_t));
