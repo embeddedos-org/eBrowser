@@ -190,6 +190,17 @@ TEST(test_set_attribute_max) {
     eb_dom_destroy(el);
 }
 
+TEST(test_class_list_add_takes_one_name) {
+    eb_dom_node_t *n = eb_dom_create_element("p");
+    ASSERT(n != NULL);
+    ASSERT(eb_dom_class_list_add(n, "one"));
+    ASSERT(!eb_dom_class_list_add(n, "a b"));
+    ASSERT(!eb_dom_class_list_add(n, ""));
+    ASSERT(!eb_dom_class_list_add(n, "x\n"));
+    ASSERT(strcmp(eb_dom_get_attribute(n, "class"), "one") == 0);
+    eb_dom_destroy(n);
+}
+
 TEST(test_get_attribute_nonexistent) {
     eb_dom_node_t *el = eb_dom_create_element("div");
     ASSERT(eb_dom_get_attribute(el, "nonexistent") == NULL);
@@ -348,6 +359,7 @@ int main(void) {
     RUN(test_append_child_basic);
     RUN(test_append_multiple_children);
     RUN(test_append_child_null_parent);
+    RUN(test_class_list_add_takes_one_name);
     RUN(test_append_child_null_child);
     RUN(test_append_child_max_children);
     RUN(test_deep_nesting);
