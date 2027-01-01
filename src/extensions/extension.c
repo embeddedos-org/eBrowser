@@ -49,31 +49,69 @@ static const char *parse_string(const char *p, char *out, size_t max) {
     return p;
 }
 
+/* Manifests of Chrome extensions can have comments. Returns the end of the one
+ * that starts at p, or p. */
+static const char *skip_comment(const char *p) {
+    if (p[0] != '/') return p;
+    if (p[1] == '/') return p + strcspn(p, "\n");
+    if (p[1] != '*') return p;
+    const char *end = strstr(p + 2, "*/");
+    return end ? end + 2 : p + strlen(p);
+}
+
+/* Skips white space and comments. */
+static const char *skip_gap(const char *p) {
+    p = skip_ws(p);
+    for (const char *q; (q = skip_comment(p)) != p; ) p = skip_ws(q);
+    return p;
+}
+
 /* Copies the next string of a JSON array and returns the position behind it,
  * or NULL at the end of the array. Values that are not strings are skipped. */
 static const char *next_array_string(const char *p, char *out, size_t max) {
     while (*p && *p != ']') {
         if (*p == '"') return parse_string(p, out, max);
-        p++;
+        const char *after = skip_comment(p);
+        p = after != p ? after : p + 1;
     }
     return NULL;
 }
 
 static const char *find_key(const char *json, const char *key) {
-    char search[256];
-    snprintf(search, sizeof(search), "\"%s\"", key);
-    const char *p = strstr(json, search);
-    if (!p) return NULL;
-    p += strlen(search);
+    const char *p = json;
+    if (strncmp(p, "\xEF\xBB\xBF", 3) == 0) p += 3;      /* byte order mark */
     p = skip_ws(p);
-    if (*p == ':') p++;
-    return skip_ws(p);
+    for (const char *q; (q = skip_comment(p)) != p; ) p = skip_ws(q);
+    if (*p != '{') return NULL;
+    size_t klen = strlen(key);
+    int depth = 0;
+    while (*p) {
+        if (*p == '"') {
+            const char *s = ++p;
+            while (*p && *p != '"') { if (*p == '\\' && *(p+1)) p++; p++; }
+            if (!*p) return NULL;
+            size_t len = (size_t)(p - s);
+            p = skip_ws(p + 1);
+            /* Only a key is followed by a colon. */
+            if (depth == 1 && *p == ':' && len == klen && strncmp(s, key, klen) == 0)
+                return skip_ws(p + 1);
+            continue;
+        }
+        const char *after = skip_comment(p);
+        if (after != p) { p = after; continue; }
+        if (*p == '{' || *p == '[') depth++;
+        else if ((*p == '}' || *p == ']') && --depth == 0) return NULL;
+        p++;
+    }
+    return NULL;
 }
 
 /* Returns the position behind the JSON object that starts at p. */
 static const char *object_end(const char *p) {
     int depth = 0;
     for (; *p; p++) {
+        for (const char *q; (q = skip_comment(p)) != p; ) p = q;
+        if (!*p) break;
         if (*p == '"') {
             for (p++; *p && *p != '"'; p++) if (*p == '\\' && *(p+1)) p++;
             if (!*p) break;
@@ -149,6 +187,7 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
     /* Parse basic fields */
     const char *p;
     if ((p = find_key(json, "name"))) parse_string(p, ext->name, sizeof(ext->name));
+    if (!ext->name[0]) return false;
     if ((p = find_key(json, "description"))) parse_string(p, ext->description, sizeof(ext->description));
 
     /* manifest_version */
@@ -189,7 +228,7 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
 
     /* content_scripts: an array of objects */
     if ((p = find_key(json, "content_scripts")) && *p == '[') {
-        p = skip_ws(p + 1);
+        p = skip_gap(p + 1);
         while (*p == '{' && ext->cs_count < EB_EXT_MAX_CS) {
             const char *end = object_end(p);
             size_t n = (size_t)(end - p);
@@ -199,8 +238,8 @@ bool eb_ext_parse_manifest(eb_extension_t *ext, const char *json, size_t len) {
             obj[n] = '\0';
             parse_content_script(obj, &ext->content_scripts[ext->cs_count++]);
             free(obj);
-            p = skip_ws(end);
-            if (*p == ',') p = skip_ws(p + 1);
+            p = skip_gap(end);
+            if (*p == ',') p = skip_gap(p + 1);
         }
     }
 
@@ -374,6 +413,8 @@ bool eb_ext_storage_get(eb_extension_t *e, const char *key, char *val, size_t ma
 bool eb_ext_storage_set(eb_extension_t *e, const char *key, const char *val) {
     if (!e || !key || !val) return false;
     if (!(e->permissions & EB_PERM_STORAGE)) return false;
+    if (strlen(key) >= sizeof(e->storage[0].key) ||
+        strlen(val) >= sizeof(e->storage[0].value)) return false;
     for (int i = 0; i < e->storage_count; i++)
         if (strcmp(e->storage[i].key, key) == 0) {
             strncpy(e->storage[i].value, val, EB_EXT_MAX_STORAGE_VAL-1); return true;
