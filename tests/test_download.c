@@ -122,6 +122,30 @@ TEST(test_same_name_gets_a_number) {
     ASSERT(strcmp(eb_dl_get(&dm, d)->save_path, "/dl/report.pdf") == 0);
 }
 
+TEST(test_retry_resets_progress) {
+    static eb_download_mgr_t dm;
+    eb_dl_init(&dm, "/dl");
+
+    int id = eb_dl_start(&dm, "https://example.com/a.zip", NULL);
+    eb_download_t *d = eb_dl_get(&dm, id);
+    d->state = EB_DL_FAILED; dm.active_count--;
+    d->total_bytes = 100; d->downloaded_bytes = 80;
+    d->progress_percent = 80; d->speed_bps = 5; d->started_at = 1;
+    strcpy(d->error, "connection reset");
+    ASSERT(eb_dl_retry(&dm, id));
+    ASSERT(d->progress_percent == 0);
+    ASSERT(d->speed_bps == 0);
+    ASSERT(d->error[0] == '\0');
+    ASSERT(d->started_at > 1);
+    ASSERT(d->retry_count == 1);
+    /* The new response is shorter: it is not complete before its own end. */
+    ASSERT(d->total_bytes == 0);
+    d->total_bytes = 50; d->downloaded_bytes = 25;
+    eb_dl_tick(&dm);
+    ASSERT(d->state == EB_DL_DOWNLOADING);
+    ASSERT(d->progress_percent == 50);
+}
+
 TEST(test_trailing_slash_falls_back_to_download) {
     ASSERT(strcmp(name_for("https://example.com/files/"), "download") == 0);
     ASSERT(strcmp(name_for("https://example.com/files/?page=2"), "download") == 0);
@@ -197,6 +221,7 @@ TEST(test_resume_with_a_free_slot_still_works) {
 int main(void) {
     printf("=== Download Tests ===\n");
     RUN(test_same_name_gets_a_number);
+    RUN(test_retry_resets_progress);
     RUN(test_name_from_last_path_segment); RUN(test_name_ignores_query);
     RUN(test_cancel_after_completion);
     RUN(test_name_ignores_fragment); RUN(test_slash_in_query_does_not_start_a_segment);
