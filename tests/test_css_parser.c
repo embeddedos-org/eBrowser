@@ -45,6 +45,31 @@ TEST(test_hex_3digit) {
     ASSERT(c.r == 255 && c.g == 255 && c.b == 255);
 }
 
+TEST(test_inheritance_keeps_tag_defaults_and_rules) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p { color: black; font-size: 16px; font-weight: normal; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    eb_computed_style_t parent = eb_css_default_style("div");
+    parent.color = (eb_color_t){255, 0, 0, 255};
+    parent.font_size = 20;
+    /* Defaults of the tag win over the parent. */
+    ASSERT(eb_css_resolve_style_inherited(&ss, "a", NULL, NULL, &parent).color.b == 238);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "b", NULL, NULL, &parent).font_weight == EB_FONT_WEIGHT_BOLD);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "em", NULL, NULL, &parent).font_style == EB_FONT_STYLE_ITALIC);
+    ASSERT(eb_css_resolve_style_inherited(&ss, "h1", NULL, NULL, &parent).font_size == 32);
+    /* A rule wins even when it names the initial value. */
+    parent.font_weight = EB_FONT_WEIGHT_BOLD;
+    eb_computed_style_t p = eb_css_resolve_style_inherited(&ss, "p", NULL, NULL, &parent);
+    ASSERT(p.color.r == 0);
+    ASSERT(p.font_size == 16);
+    ASSERT(p.font_weight == EB_FONT_WEIGHT_NORMAL);
+    /* Everything else still inherits. */
+    eb_computed_style_t span = eb_css_resolve_style_inherited(&ss, "span", NULL, NULL, &parent);
+    ASSERT(span.color.r == 255 && span.font_size == 20 && span.font_weight == EB_FONT_WEIGHT_BOLD);
+}
+
 TEST(test_named_colors) {
     struct { const char *name; uint8_t r, g, b; } cases[] = {
         {"red", 255, 0, 0}, {"green", 0, 128, 0}, {"blue", 0, 0, 255},
@@ -60,6 +85,20 @@ TEST(test_named_colors) {
     }
 }
 
+TEST(test_selector_list_matches_every_selector) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "h1, .note,#x { color: red; } p{color:blue}";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    ASSERT(ss.rule_count == 4);
+    ASSERT(eb_css_resolve_style(&ss, "h1", NULL, NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", NULL, "note").color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "div", "x", NULL).color.r == 255);
+    ASSERT(eb_css_resolve_style(&ss, "p", NULL, NULL).color.b == 255);
+    ASSERT(ss.rules[0].specificity == 1 && ss.rules[1].specificity == 10 && ss.rules[2].specificity == 100);
+}
+
 TEST(test_color_transparent) {
     eb_color_t c = eb_css_parse_color("transparent");
     ASSERT(c.a == 0);
@@ -68,6 +107,19 @@ TEST(test_color_transparent) {
 TEST(test_color_rgb_function) {
     eb_color_t c = eb_css_parse_color("rgb(100,200,50)");
     ASSERT(c.r == 100 && c.g == 200 && c.b == 50);
+}
+
+TEST(test_property_names_ignore_case) {
+    static eb_stylesheet_t ss;
+    eb_css_init_stylesheet(&ss);
+
+    const char *css = "p { COLOR: red; Font-Size: 20px; }";
+    ASSERT(eb_css_parse(&ss, css, strlen(css)));
+    eb_computed_style_t s = eb_css_resolve_style(&ss, "p", NULL, NULL);
+    ASSERT(s.color.r == 255);
+    ASSERT(s.font_size == 20);
+    eb_css_apply_inline_style(&s, "Display: none");
+    ASSERT(s.display == EB_DISPLAY_NONE);
 }
 
 TEST(test_color_null) {
@@ -271,6 +323,16 @@ TEST(test_resolve_id_selector) {
     eb_css_parse(&ss, css, strlen(css));
     eb_computed_style_t s = eb_css_resolve_style(&ss, "div", "header", NULL);
     ASSERT(s.background_color.r == 0x33);
+}
+
+TEST(test_width_and_height_that_are_not_lengths) {
+    eb_computed_style_t s = eb_css_default_style("div");
+    eb_css_apply_inline_style(&s, "width: fit-content; height: calc(100% - 20px)");
+    ASSERT(s.width_auto && s.height_auto);
+    eb_css_apply_inline_style(&s, "width: 50px; width: inherit; width: -5px; height: 0");
+    ASSERT(!s.width_auto && s.width == 50 && !s.height_auto && s.height == 0);
+    eb_css_apply_inline_style(&s, "width: Max-Content; height: auto");
+    ASSERT(s.width_auto && s.height_auto);
 }
 
 TEST(test_resolve_class_selector) {
@@ -518,9 +580,12 @@ int main(void) {
     RUN(test_hex_6digit);
     RUN(test_default_style_th);
     RUN(test_hex_3digit);
+    RUN(test_inheritance_keeps_tag_defaults_and_rules);
     RUN(test_named_colors);
+    RUN(test_selector_list_matches_every_selector);
     RUN(test_color_transparent);
     RUN(test_color_rgb_function);
+    RUN(test_property_names_ignore_case);
     RUN(test_color_null);
     RUN(test_color_whitespace);
     RUN(test_parse_length_px);
@@ -549,6 +614,7 @@ int main(void) {
     RUN(test_resolve_tag_selector);
     RUN(test_resolve_id_selector);
     RUN(test_resolve_class_selector);
+    RUN(test_width_and_height_that_are_not_lengths);
     RUN(test_resolve_class_selector_whole_name);
     RUN(test_resolve_display_property);
     RUN(test_resolve_text_align);
