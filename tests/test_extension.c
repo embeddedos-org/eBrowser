@@ -2,11 +2,48 @@
 #include "eBrowser/extension.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 static int s_pass = 0, s_fail = 0;
 #define TEST(name) static void name(void)
 #define RUN(name) do { printf("  %s... ", #name); name(); printf("PASS\n"); s_pass++; } while(0)
 #define ASSERT(cond) do { if(!(cond)) { printf("FAIL: %s:%d: %s\n", __FILE__, __LINE__, #cond); s_fail++; return; } } while(0)
+
+TEST(test_manifest_requires_name) {
+    static eb_extension_t ext;
+    ASSERT(eb_ext_parse_manifest(&ext, "not json", 8) == false);
+    ASSERT(eb_ext_parse_manifest(&ext, "{\"manifest_version\": 3}", 23) == false);
+    ASSERT(ext.installed == false);
+    ASSERT(eb_ext_parse_manifest(&ext, "{\"name\": \"X\"}", 13) == true);
+    /* Only the name of the manifest itself counts */
+    const char *value = "{\"manifest_version\":3,\"description\":\"name\",\"name\":\"Real\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, value, strlen(value)) == true);
+    ASSERT(strcmp(ext.name, "Real") == 0);
+    const char *nested = "{\"manifest_version\":3,\"background\":{\"name\":\"Nested\"}}";
+    ASSERT(eb_ext_parse_manifest(&ext, nested, strlen(nested)) == false);
+}
+
+TEST(test_manifest_nested_keys) {
+    static eb_extension_t ext;
+    const char *json = "{\"author\": {\"name\": \"Jane\"}, \"permissions\": [\"name\", \"tabs\"], \"name\": \"My Ext\", \"action\": {}, \"side\": {\"default_popup\": \"x.html\"}, \"background\": {\"service_worker\": \"bg.js\"}}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "My Ext") == 0);
+    ASSERT(ext.browser_action.enabled == true);
+    ASSERT(ext.browser_action.popup_path[0] == '\0');
+    ASSERT(strcmp(ext.background_script, "bg.js") == 0);
+    ASSERT(ext.permissions == EB_PERM_TABS);
+}
+
+TEST(test_manifest_bom_and_comments) {
+    static eb_extension_t ext;
+    const char *json = "\xEF\xBB\xBF// made by \"tool\"\n{\n // the \"name\n \"name\": \"X\", // }\n \"description\": \"D\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "X") == 0);
+    ASSERT(strcmp(ext.description, "D") == 0);
+    json = "/* a \"x\" } */ {/* the \"new { name */ \"name\": \"Y\", /* open";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "Y") == 0);
+}
 
 TEST(test_ports_are_reused) {
     static eb_ext_manager_t mgr;
@@ -64,6 +101,22 @@ TEST(test_parse_manifest_basic) {
     ASSERT((ext.permissions & EB_PERM_COOKIES) == 0);
     ASSERT(ext.installed == true);
     ASSERT(ext.enabled == true);
+}
+
+TEST(test_storage_rejects_long_entries) {
+    static eb_extension_t ext;
+    memset(&ext, 0, sizeof(ext));
+    ext.permissions = EB_PERM_STORAGE;
+    static char big[EB_EXT_MAX_STORAGE_VAL + 1];
+    memset(big, 'v', sizeof(big) - 1);
+    ASSERT(eb_ext_storage_set(&ext, "k", "old") == true);
+    ASSERT(eb_ext_storage_set(&ext, "k", big) == false);
+    ASSERT(strcmp(ext.storage[0].value, "old") == 0);
+    big[128] = '\0';
+    ASSERT(eb_ext_storage_set(&ext, big, "v") == false);
+    big[127] = '\0';
+    ASSERT(eb_ext_storage_set(&ext, big, "v") == true);
+    ASSERT(ext.storage_count == 2);
 }
 
 TEST(test_parse_manifest_id_gen) {
@@ -225,10 +278,14 @@ TEST(test_find_extension) {
 int main(void) {
     printf("=== Extension Tests ===\n");
     RUN(test_mgr_init); RUN(test_parse_permission);
+    RUN(test_manifest_requires_name);
+    RUN(test_manifest_nested_keys);
+    RUN(test_manifest_bom_and_comments);
     RUN(test_ports_are_reused);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
+    RUN(test_storage_rejects_long_entries);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
     RUN(test_storage_api); RUN(test_storage_no_permission);
     RUN(test_storage_clear);

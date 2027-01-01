@@ -177,6 +177,40 @@ TEST(test_stats) {
     eb_fw_destroy(&fw);
 }
 
+TEST(test_stats_throttled_and_upgraded) {
+    static eb_firewall_t fw;
+    eb_fw_init(&fw);
+    eb_fw_stats_t st;
+    ASSERT(eb_fw_add_rate_limit(&fw, "api.com", 1, 100) == true);
+    ASSERT(eb_fw_check(&fw, NULL, "a.com", 80, EB_FW_PROTO_HTTP) == EB_FW_UPGRADE_HTTPS);
+    ASSERT(eb_fw_check(&fw, NULL, "api.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_ALLOW);
+    ASSERT(eb_fw_check(&fw, NULL, "api.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_THROTTLE);
+    eb_fw_get_stats(&fw, &st);
+    ASSERT(st.https_upgrades == 1);
+    ASSERT(st.throttled == 1);
+    ASSERT(st.allowed == 1);
+    ASSERT(st.blocked == 0);
+    ASSERT(st.total_requests == 3);
+}
+
+TEST(test_stats_count_rule_actions) {
+    static eb_firewall_t fw;
+    eb_fw_init(&fw);
+    eb_fw_stats_t st;
+    eb_fw_rule_t rule = {0};
+    rule.match_type = EB_FW_EXACT;
+    rule.action = EB_FW_UPGRADE_HTTPS;
+    strcpy(rule.pattern, "up.com");
+    ASSERT(eb_fw_add_rule(&fw, &rule) == true);
+    rule.action = EB_FW_THROTTLE;
+    strcpy(rule.pattern, "slow.com");
+    ASSERT(eb_fw_add_rule(&fw, &rule) == true);
+    ASSERT(eb_fw_check(&fw, NULL, "up.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_UPGRADE_HTTPS);
+    ASSERT(eb_fw_check(&fw, NULL, "slow.com", 443, EB_FW_PROTO_HTTPS) == EB_FW_THROTTLE);
+    eb_fw_get_stats(&fw, &st);
+    ASSERT(st.https_upgrades == 1 && st.throttled == 1 && st.allowed == 0);
+}
+
 TEST(test_null_args) {
     eb_fw_init(NULL);
     ASSERT(eb_fw_block_domain(NULL, "x.com") == false);
@@ -191,6 +225,8 @@ int main(void) {
     RUN(test_wildcard_blocklist); RUN(test_wildcard_match_fn);
     RUN(test_cidr_match); RUN(test_force_https);
     RUN(test_block_nonstandard_port); RUN(test_blocked_domain_check);
+    RUN(test_stats_throttled_and_upgraded);
+    RUN(test_stats_count_rule_actions);
     RUN(test_custom_rule); RUN(test_rate_limiting);
     RUN(test_disabled_firewall); RUN(test_stats); RUN(test_null_args);
     printf("\nResults: %d passed, %d failed\n", s_pass, s_fail);
