@@ -111,6 +111,8 @@ TEST(test_font_weight_bolder_and_600) {
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         eb_computed_style_t s = eb_css_default_style("b");
+        /* Start from the other weight, so that an ignored declaration is noticed. */
+        s.font_weight = cases[i].weight == EB_FONT_WEIGHT_BOLD ? EB_FONT_WEIGHT_NORMAL : EB_FONT_WEIGHT_BOLD;
         eb_css_apply_inline_style(&s, cases[i].css);
         ASSERT(s.font_weight == cases[i].weight);
     }
