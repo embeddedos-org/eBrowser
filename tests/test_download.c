@@ -129,6 +129,7 @@ TEST(test_retry_resets_progress) {
     int id = eb_dl_start(&dm, "https://example.com/a.zip", NULL);
     eb_download_t *d = eb_dl_get(&dm, id);
     d->state = EB_DL_FAILED; dm.active_count--;
+    d->total_bytes = 100; d->downloaded_bytes = 80;
     d->progress_percent = 80; d->speed_bps = 5; d->started_at = 1;
     strcpy(d->error, "connection reset");
     ASSERT(eb_dl_retry(&dm, id));
@@ -137,6 +138,12 @@ TEST(test_retry_resets_progress) {
     ASSERT(d->error[0] == '\0');
     ASSERT(d->started_at > 1);
     ASSERT(d->retry_count == 1);
+    /* The new response is shorter: it is not complete before its own end. */
+    ASSERT(d->total_bytes == 0);
+    d->total_bytes = 50; d->downloaded_bytes = 25;
+    eb_dl_tick(&dm);
+    ASSERT(d->state == EB_DL_DOWNLOADING);
+    ASSERT(d->progress_percent == 50);
 }
 
 TEST(test_trailing_slash_falls_back_to_download) {
