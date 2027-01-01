@@ -67,6 +67,32 @@ TEST(test_parse_permission) {
     ASSERT(eb_ext_parse_permission(NULL) == 0);
 }
 
+TEST(test_manifest_host_permissions) {
+    static eb_ext_manager_t mgr;
+    eb_ext_mgr_init(&mgr, "/tmp");
+    eb_extension_t *e = &mgr.extensions[0];
+    const char *json = "{\"name\": \"X\", \"permissions\": [\"webRequest\", \"http://v2.org/*\"], \"host_permissions\": [\"https://*.example.com/*\"]}";
+    ASSERT(eb_ext_parse_manifest(e, json, strlen(json)) == true);
+    mgr.count = 1;
+    ASSERT(e->host_perm_count == 2);
+    ASSERT(strcmp(e->host_permissions[0], "https://*.example.com/*") == 0);
+    ASSERT(strcmp(e->host_permissions[1], "http://v2.org/*") == 0);
+    eb_ext_webrequest_t req = {0};
+    req.blocked = true;
+    req.url = "https://www.example.com/a";
+    ASSERT(eb_ext_intercept_request(&mgr, &req) == true);
+    req.url = "https://other.org/a";
+    ASSERT(eb_ext_intercept_request(&mgr, &req) == false);
+}
+
+TEST(test_manifest_host_permissions_with_comments) {
+    static eb_extension_t ext;
+    const char *json = "{\"name\": \"X\", \"host_permissions\": [\n // \"https://old.example/*\", ]\n \"https://new.example/*\"]}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(ext.host_perm_count == 1);
+    ASSERT(strcmp(ext.host_permissions[0], "https://new.example/*") == 0);
+}
+
 TEST(test_parse_manifest_basic) {
     static eb_extension_t ext;
     const char *json = "{"
@@ -266,6 +292,8 @@ int main(void) {
     RUN(test_manifest_bom_and_comments);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
+    RUN(test_manifest_host_permissions);
+    RUN(test_manifest_host_permissions_with_comments);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);
     RUN(test_storage_rejects_long_entries);
     RUN(test_match_pattern_exact_host); RUN(test_match_pattern_null);
