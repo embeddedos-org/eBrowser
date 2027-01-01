@@ -40,6 +40,10 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
             jar->cookies[i] = c; return true;
         }
     }
+    /* Removed and purged cookies leave an invalid slot behind: fill it first. */
+    for (int i = 0; i < jar->count; i++) {
+        if (!jar->cookies[i].valid) { jar->cookies[i] = c; return true; }
+    }
     if (jar->count >= EB_COOKIE_JAR_SIZE) return false;
     jar->cookies[jar->count++] = c;
     return true;
