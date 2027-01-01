@@ -142,6 +142,7 @@ bool eb_svg_parse(eb_svg_element_t *svg, const char *content, size_t len) {
         tag[ti]='\0';
         const char *tcs=p; while(p<end&&*p!='>') p++; const char *tce=p; if(p<end) p++;
         if (strcmp(tag,"svg")==0) {
+            if (in_definitions>0) continue;   /* not the size of this picture */
             svg->width=get_int_attr(tcs,tce,"width",300); svg->height=get_int_attr(tcs,tce,"height",150);
             char vb[128];
             if(find_attr(tcs,tce,"viewBox",vb,sizeof(vb))||find_attr(tcs,tce,"viewbox",vb,sizeof(vb)))

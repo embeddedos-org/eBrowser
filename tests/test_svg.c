@@ -86,6 +86,17 @@ TEST(test_svg_parse_polyline) {
     ASSERT(svg.shapes[0].data.poly.points[2].x == 100);
 }
 
+TEST(test_svg_inside_definitions_keeps_the_size) {
+    const char *svg_text = "<svg width=\"100\" height=\"80\"><symbol id=\"s\"><svg width=\"5\" height=\"6\">"
+        "<rect width=\"1\" height=\"1\"/></svg></symbol><circle r=\"3\"/></svg>";
+    static eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, svg_text, strlen(svg_text)) == true);
+    ASSERT(svg.width == 100);
+    ASSERT(svg.height == 80);
+    ASSERT(svg.shape_count == 1);
+    ASSERT(svg.shapes[0].type == EB_SVG_CIRCLE);
+}
+
 TEST(test_svg_definitions_are_not_drawn) {
     const char *s = "<svg><defs/><defs><clipPath id=\"a\"><rect width=\"9\" height=\"9\"/></clipPath><circle r=\"1\"/></defs>"
                     "<circle r=\"5\"/><mask><rect width=\"9\" height=\"9\"/></mask><line x2=\"3\"/></svg>";
@@ -191,6 +202,7 @@ int main(void) {
     RUN(test_svg_parse_null);
     RUN(test_svg_comment_is_skipped);
     RUN(test_svg_definitions_are_not_drawn);
+    RUN(test_svg_inside_definitions_keeps_the_size);
     RUN(test_svg_parse_rect);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
