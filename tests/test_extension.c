@@ -45,6 +45,32 @@ TEST(test_manifest_bom_and_comments) {
     ASSERT(strcmp(ext.name, "Y") == 0);
 }
 
+TEST(test_manifest_malformed_escapes) {
+    static eb_extension_t ext;
+    /* Half a surrogate pair becomes U+FFFD, and the text behind it is kept. */
+    const char *json = "{\"name\": \"a\\uD83Dz\", \"description\": \"b\\uD83D\\u0041\\uDE00c\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "a\xEF\xBF\xBDz") == 0);
+    ASSERT(strcmp(ext.description, "b\xEF\xBF\xBD" "A\xEF\xBF\xBD" "c") == 0);
+    /* Without four hex digits only the backslash is dropped. */
+    json = "{\"name\": \"x\\u12\", \"description\": \"\\uZZZZ\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "xu12") == 0);
+    ASSERT(strcmp(ext.description, "uZZZZ") == 0);
+    /* The input ends in the middle of an escape. */
+    json = "{\"name\": \"y\\u00";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "yu00") == 0);
+}
+
+TEST(test_manifest_string_escapes) {
+    static eb_extension_t ext;
+    const char *json = "{\"name\": \"Caf\\u00e9 \\uD83D\\uDE00\", \"description\": \"a\\nb\\\"c\\\\d\\/e\"}";
+    ASSERT(eb_ext_parse_manifest(&ext, json, strlen(json)) == true);
+    ASSERT(strcmp(ext.name, "Caf\xC3\xA9 \xF0\x9F\x98\x80") == 0);
+    ASSERT(strcmp(ext.description, "a\nb\"c\\d/e") == 0);
+}
+
 TEST(test_mgr_init) {
     static eb_ext_manager_t mgr;
     eb_ext_mgr_init(&mgr, "/tmp/extensions");
@@ -264,6 +290,8 @@ int main(void) {
     RUN(test_manifest_requires_name);
     RUN(test_manifest_nested_keys);
     RUN(test_manifest_bom_and_comments);
+    RUN(test_manifest_string_escapes);
+    RUN(test_manifest_malformed_escapes);
     RUN(test_parse_manifest_basic); RUN(test_parse_manifest_id_gen);
     RUN(test_parse_manifest_null);
     RUN(test_match_pattern_all_urls); RUN(test_match_pattern_scheme_host);

@@ -33,13 +33,74 @@ eb_extension_t *eb_ext_find(eb_ext_manager_t *m, const char *id) {
 
 static const char *skip_ws(const char *p) { while (*p && isspace((unsigned char)*p)) p++; return p; }
 
+/* Reads the four hex digits of a \\u escape, or returns -1. */
+static long parse_hex4(const char *p) {
+    long v = 0;
+    for (int i = 0; i < 4; i++) {
+        if (!isxdigit((unsigned char)p[i])) return -1;
+        int c = tolower((unsigned char)p[i]);
+        v = v * 16 + (c <= '9' ? c - '0' : c - 'a' + 10);
+    }
+    return v;
+}
+
+/* Decodes the escape behind the backslash at *pp and moves *pp to its last
+ * character. Returns the number of bytes written to buf (at most 4). */
+static size_t decode_escape(const char **pp, char buf[4]) {
+    const char *p = *pp;
+    long cp;
+    switch (*p) {
+    case 'n': buf[0] = '\n'; return 1;
+    case 't': buf[0] = '\t'; return 1;
+    case 'r': buf[0] = '\r'; return 1;
+    case 'b': buf[0] = '\b'; return 1;
+    case 'f': buf[0] = '\f'; return 1;
+    case 'u':
+        cp = parse_hex4(p + 1);
+        if (cp <= 0) break;     /* malformed, or a NUL that would end the string */
+        *pp = p + 4;
+        if (cp >= 0xD800 && cp < 0xDC00 && p[5] == '\\' && p[6] == 'u') {
+            long low = parse_hex4(p + 7);
+            if (low >= 0xDC00 && low < 0xE000) {
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                *pp = p + 10;
+            }
+        }
+        if (cp >= 0xD800 && cp < 0xE000) cp = 0xFFFD;   /* half a pair */
+        if (cp < 0x80) { buf[0] = (char)cp; return 1; }
+        if (cp < 0x800) {
+            buf[0] = (char)(0xC0 | (cp >> 6)); buf[1] = (char)(0x80 | (cp & 0x3F));
+            return 2;
+        }
+        if (cp < 0x10000) {
+            buf[0] = (char)(0xE0 | (cp >> 12)); buf[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+            buf[2] = (char)(0x80 | (cp & 0x3F));
+            return 3;
+        }
+        buf[0] = (char)(0xF0 | (cp >> 18)); buf[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        buf[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); buf[3] = (char)(0x80 | (cp & 0x3F));
+        return 4;
+    }
+    buf[0] = *p;                /* \" \\ \/ stand for themselves */
+    return 1;
+}
+
 static const char *parse_string(const char *p, char *out, size_t max) {
     p = skip_ws(p);
     if (*p != '"') return NULL;
     p++;
     size_t i = 0;
     while (*p && *p != '"' && i < max-1) {
-        if (*p == '\\' && *(p+1)) { p++; }
+        if (*p == '\\' && *(p+1)) {
+            char buf[4];
+            p++;
+            size_t n = decode_escape(&p, buf);
+            if (n > max - 1 - i) break;
+            memcpy(out + i, buf, n);
+            i += n;
+            p++;
+            continue;
+        }
         out[i++] = *p++;
     }
     out[i] = '\0';
