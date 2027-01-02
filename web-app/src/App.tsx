@@ -1,6 +1,6 @@
 import React, { useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { useBrowserStore } from '@/store/browserStore';
 import BrowserShell from '@/components/BrowserShell';
 import ToastContainer from '@/components/ToastContainer';
@@ -48,6 +48,11 @@ export default function App() {
     document.documentElement.style.fontSize = fontSizeMap[settings.fontSize] || '14px';
   }, [settings.fontSize]);
 
+  // Apply animations
+  useEffect(() => {
+    document.documentElement.classList.toggle('no-transitions', !settings.enableAnimations);
+  }, [settings.enableAnimations]);
+
   // Prevent default context menu (browser handles it)
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -61,15 +66,17 @@ export default function App() {
       className="h-full flex flex-col overflow-hidden select-none"
       onContextMenu={handleContextMenu}
     >
-      <BrowserShell />
+      <MotionConfig reducedMotion={settings.enableAnimations ? 'never' : 'always'}>
+        <BrowserShell />
 
-      {/* Toast notifications */}
-      <ToastContainer />
+        {/* Toast notifications */}
+        <ToastContainer />
 
-      {/* Command Palette */}
-      <AnimatePresence>
-        {showCommandPalette && <CommandPalette />}
-      </AnimatePresence>
+        {/* Command Palette */}
+        <AnimatePresence>
+          {showCommandPalette && <CommandPalette />}
+        </AnimatePresence>
+      </MotionConfig>
     </div>
   );
 }
