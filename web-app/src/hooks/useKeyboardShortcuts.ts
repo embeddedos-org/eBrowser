@@ -23,7 +23,6 @@ export function useKeyboardShortcuts() {
       else if (ctrl && shift && e.key === 'R') { prevent(); store.reload(); }
       else if (alt && e.key === 'ArrowLeft') { prevent(); store.goBack(); }
       else if (alt && e.key === 'ArrowRight') { prevent(); store.goForward(); }
-      else if (ctrl && e.key === 'd') { prevent(); /* bookmark */ }
       else if (ctrl && e.key === 'h') { prevent(); store.setSidebarPanel('history'); }
       else if (ctrl && e.key === 'j') { prevent(); store.toggleDownloadsPanel(); }
       else if (ctrl && shift && e.key === 'B') { prevent(); store.updateSettings({ showBookmarksBar: !store.settings.showBookmarksBar }); }
