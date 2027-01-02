@@ -102,6 +102,8 @@ bool eb_dom_replace_child(eb_dom_node_t *parent, eb_dom_node_t *new_child,
 
 bool eb_dom_set_attribute(eb_dom_node_t *node, const char *name, const char *value) {
     if (!node || !name) return false;
+    /* A cut name would not be found again, and a cut value is a different one. */
+    if (strlen(name) >= EB_DOM_MAX_TAG_LEN || (value && strlen(value) >= EB_DOM_MAX_ATTR_LEN)) return false;
     for (int i = 0; i < node->attr_count; i++) {
         if (strcmp(node->attrs[i].name, name) == 0) {
             if (value) strncpy(node->attrs[i].value, value, EB_DOM_MAX_ATTR_LEN - 1);
