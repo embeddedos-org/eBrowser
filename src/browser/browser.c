@@ -104,6 +104,7 @@ static const char *bookmarks_path(void) {
     const char *home = getenv("HOME");
     if (!home) home = ".";
     snprintf(buf, sizeof(buf), "%s/.config/eBrowser/bookmarks.json", home);
+    eb_platform_make_parent_dirs(buf);
     return buf;
 }
 

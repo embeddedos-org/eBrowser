@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Linux, macOS: bookmarks and settings are saved when there is no profile folder yet**
+  - Nothing created `~/.config/eBrowser`, so for a new user every save failed, and the browser
+    said that the bookmarks file was damaged. The folder is now created at the start.
+
 - **Settings: saved settings are used again after a restart**
   - The browser unlocked the settings before it loaded the file, and loading locks them, so every
     setting was back at its default after a restart and could not be changed any more.

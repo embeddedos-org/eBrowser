@@ -112,6 +112,21 @@ bool eb_platform_file_exists(const char *path) {
 #endif
 }
 
+void eb_platform_make_parent_dirs(const char *path) {
+#if defined(_WIN32) || defined(eBrowser_PLATFORM_EOS) || defined(eBrowser_PLATFORM_WEB)
+    (void)path;
+#else
+    char dir[1024];
+    if (!path || snprintf(dir, sizeof(dir), "%s", path) >= (int)sizeof(dir)) return;
+    for (char *p = dir; *p; p++) {
+        if (*p != '/' || p == dir) continue;
+        *p = '\0';
+        mkdir(dir, 0700); /* fails for the folders that exist */
+        *p = '/';
+    }
+#endif
+}
+
 int eb_platform_read_file(const char *path, char **out_buf, size_t *out_len) {
     if (!path || !out_buf || !out_len) return -1;
     FILE *f = fopen(path, "rb");

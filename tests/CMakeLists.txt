@@ -65,6 +65,13 @@ if(TARGET eBrowser_browser AND NOT WIN32)
     target_compile_definitions(test_settings PRIVATE SETTINGS_HOME="${settings_home}")
     target_link_libraries(test_settings PRIVATE eBrowser_browser)
     add_test(NAME test_settings COMMAND test_settings)
+
+    set(profile_home ${CMAKE_CURRENT_BINARY_DIR}/profile_home)
+    file(MAKE_DIRECTORY ${profile_home})
+    add_executable(test_profile_folder test_profile_folder.c)
+    target_compile_definitions(test_profile_folder PRIVATE PROFILE_HOME="${profile_home}")
+    target_link_libraries(test_profile_folder PRIVATE eBrowser_browser)
+    add_test(NAME test_profile_folder COMMAND test_profile_folder)
 endif()
 
 add_executable(test_crypto test_crypto.c)

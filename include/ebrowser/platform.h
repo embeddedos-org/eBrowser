@@ -25,6 +25,10 @@ size_t             eb_platform_available_memory(void);
 bool               eb_platform_file_exists(const char *path);
 int                eb_platform_read_file(const char *path, char **out_buf, size_t *out_len);
 
+/* Creates the missing folders on the way to a file, for the current user only.
+ * Does nothing on Windows, EoS and the web. */
+void               eb_platform_make_parent_dirs(const char *path);
+
 /* Cross-platform "open URL in the user's default system browser".
  * Implementation lives in port/<platform>/platform_open_url.c.
  * Returns true on success. */
