@@ -182,12 +182,21 @@ eb_store_status_t eb_store_load(eb_secure_store_t *store) {
     }
     store->magic = magic;
     fread(store->key_salt, 16, 1, f);
-    fread(&store->entry_count, sizeof(int), 1, f);
-    if (store->entry_count > EB_STORE_MAX_ENTRIES) {
+    int count;
+    if (fread(&count, sizeof(int), 1, f) != 1 || count < 0 || count > EB_STORE_MAX_ENTRIES) {
         fclose(f); return EB_STORE_ERR_CORRUPT;
     }
-    fread(store->entries, sizeof(eb_store_entry_t), (size_t)store->entry_count, f);
+    int loaded = (int)fread(store->entries, sizeof(eb_store_entry_t), (size_t)count, f);
     fclose(f);
+    /* Keep the entries up to the first one that is missing or damaged. */
+    store->entry_count = 0;
+    while (store->entry_count < loaded) {
+        const eb_store_entry_t *entry = &store->entries[store->entry_count];
+        if (entry->key[EB_STORE_MAX_KEY - 1] || entry->encrypted_len > EB_STORE_MAX_VALUE) break;
+        store->entry_count++;
+    }
+    memset(&store->entries[store->entry_count], 0,
+           (size_t)(EB_STORE_MAX_ENTRIES - store->entry_count) * sizeof(eb_store_entry_t));
     store->locked = true;
     return EB_STORE_OK;
 }

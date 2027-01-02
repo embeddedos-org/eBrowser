@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **Settings: saved settings are used again after a restart**
+  - The browser unlocked the settings before it loaded the file, and loading locks them, so every
+    setting was back at its default after a restart and could not be changed any more.
+  - The damaged part of a settings file is ignored: the number of entries and each entry are
+    checked when the file is loaded.
+
 - **Rendering: borders and backgrounds are drawn at their CSS size**
   - A border is `border-width` pixels thick instead of one pixel more, and a background or
     border no longer covers an extra column and row to the right of and below its box.

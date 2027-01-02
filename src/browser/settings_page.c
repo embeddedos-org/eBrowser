@@ -54,9 +54,11 @@ bool eb_settings_init(void) {
     resolve_settings_path(path, sizeof(path));
 
     if (eb_store_init(&s_store, path) != EB_STORE_OK) return false;
-    if (eb_store_open(&s_store, EB_SETTINGS_DEV_KEY) != EB_STORE_OK) return false;
-    /* Best-effort load — empty/missing file is fine for first launch. */
+    /* Best-effort load — empty/missing file is fine for first launch. It has to
+     * come before the open: the file holds the salt of the key, and loading it
+     * locks the store. */
     (void)eb_store_load(&s_store);
+    if (eb_store_open(&s_store, EB_SETTINGS_DEV_KEY) != EB_STORE_OK) return false;
     s_store_open = true;
     return true;
 }
