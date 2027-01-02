@@ -46,7 +46,12 @@ static void remove_profile(void) {
 TEST(test_a_bookmark_is_saved) {
     eb_browser_navigate(&b, "chrome://version");
     eb_browser_toggle_bookmark_current(&b);
-    ASSERT(eb_platform_file_exists(BOOKMARKS));
+    char *text = NULL;
+    size_t len = 0;
+    ASSERT(eb_platform_read_file(BOOKMARKS, &text, &len) == 0);
+    bool found = strstr(text, "chrome://version") != NULL;
+    free(text);
+    ASSERT(found);
 }
 
 TEST(test_a_setting_is_saved) {
@@ -63,6 +68,15 @@ TEST(test_only_the_user_can_open_the_folder) {
     ASSERT(stat(PROFILE, &st) == 0);
     ASSERT(S_ISDIR(st.st_mode));
     ASSERT((st.st_mode & 0777) == 0700);
+}
+
+TEST(test_make_parent_dirs_reports_the_result) {
+    ASSERT(eb_platform_make_parent_dirs(PROFILE "/a/b/file"));
+    ASSERT(eb_platform_file_exists(PROFILE "/a/b"));
+    rmdir(PROFILE "/a/b");
+    rmdir(PROFILE "/a");
+    /* A file is in the way of the folder. */
+    ASSERT(!eb_platform_make_parent_dirs(BOOKMARKS "/file"));
 }
 
 int main(void) {
@@ -90,6 +104,7 @@ int main(void) {
     RUN(test_a_bookmark_is_saved);
     RUN(test_a_setting_is_saved);
     RUN(test_only_the_user_can_open_the_folder);
+    RUN(test_make_parent_dirs_reports_the_result);
 
     printf("\n%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? EXIT_FAILURE : EXIT_SUCCESS;

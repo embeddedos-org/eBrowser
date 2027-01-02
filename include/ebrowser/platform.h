@@ -25,9 +25,14 @@ size_t             eb_platform_available_memory(void);
 bool               eb_platform_file_exists(const char *path);
 int                eb_platform_read_file(const char *path, char **out_buf, size_t *out_len);
 
-/* Creates the missing folders on the way to a file, for the current user only.
- * Does nothing on Windows, EoS and the web. */
-void               eb_platform_make_parent_dirs(const char *path);
+/* Creates the missing folders on the way to a file. New folders can be opened
+ * by the current user only (mode 0700).
+ *   path: the file, with '/' between the folders. The file is not created.
+ * Returns true if the folder of the file exists now. Returns true without doing
+ * anything on Windows, EoS and the web.
+ * Example: eb_platform_make_parent_dirs("/home/me/.config/eBrowser/a.json")
+ * creates /home/me/.config and /home/me/.config/eBrowser. */
+bool               eb_platform_make_parent_dirs(const char *path);
 
 /* Cross-platform "open URL in the user's default system browser".
  * Implementation lives in port/<platform>/platform_open_url.c.

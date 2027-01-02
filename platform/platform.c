@@ -112,18 +112,24 @@ bool eb_platform_file_exists(const char *path) {
 #endif
 }
 
-void eb_platform_make_parent_dirs(const char *path) {
+bool eb_platform_make_parent_dirs(const char *path) {
+    if (!path) return false;
 #if defined(_WIN32) || defined(eBrowser_PLATFORM_EOS) || defined(eBrowser_PLATFORM_WEB)
-    (void)path;
+    return true;
 #else
     char dir[1024];
-    if (!path || snprintf(dir, sizeof(dir), "%s", path) >= (int)sizeof(dir)) return;
+    if (snprintf(dir, sizeof(dir), "%s", path) >= (int)sizeof(dir)) return false;
     for (char *p = dir; *p; p++) {
         if (*p != '/' || p == dir) continue;
         *p = '\0';
-        mkdir(dir, 0700); /* fails for the folders that exist */
+        mkdir(dir, 0700); /* fails for the folders that exist; checked below */
         *p = '/';
     }
+    char *name = strrchr(dir, '/');
+    if (!name) return true; /* in the current folder */
+    name[1] = '\0';
+    struct stat st;
+    return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
 #endif
 }
 

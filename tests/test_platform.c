@@ -57,7 +57,7 @@ TEST(test_platform_tick_ms) {
 }
 
 TEST(test_platform_make_parent_dirs_null) {
-    eb_platform_make_parent_dirs(NULL);
+    ASSERT(!eb_platform_make_parent_dirs(NULL));
 }
 
 TEST(test_platform_file_exists_null) {

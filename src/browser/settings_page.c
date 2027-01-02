@@ -18,6 +18,7 @@
 #include "eBrowser/settings_page.h"
 #include "eBrowser/secure_storage.h"
 #include "eBrowser/platform.h"
+#include "eBrowser/logger.h"
 #include "lvgl.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,7 +48,8 @@ static void resolve_settings_path(char *out, size_t outsz) {
     const char *home = getenv("HOME");
     if (!home) home = ".";
     snprintf(out, outsz, "%s/.config/eBrowser/settings.kv", home);
-    eb_platform_make_parent_dirs(out);
+    if (!eb_platform_make_parent_dirs(out))
+        EB_LOG_W("settings", "cannot create the folder of '%s'", out);
 }
 
 bool eb_settings_init(void) {
