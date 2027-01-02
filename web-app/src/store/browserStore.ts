@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { normalizeInput } from '@/utils/url';
 
 export type TabStatus = 'loading' | 'complete' | 'error' | 'idle';
 export type SecurityLevel = 'secure' | 'warning' | 'danger' | 'local' | 'extension';
@@ -490,6 +491,11 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
         pinnedSites: state.pinnedSites,
         recentlyClosed: state.recentlyClosed.slice(0, 10),
       }),
+      // Runs once at start, when the saved settings are read
+      merge: (saved, current) => {
+        const state = { ...current, ...(saved as Partial<BrowserState>) };
+        return { ...state, tabs: [createTab(normalizeInput(state.settings.homepage))] };
+      },
     }
   )
 );
