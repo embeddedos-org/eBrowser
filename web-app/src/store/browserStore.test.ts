@@ -140,6 +140,13 @@ describe('moving, duplicating and pinning', () => {
     expect(store().tabs[1].zoom).toBe(150);
   });
 
+  it('copies bookmark, mute and reading mode when duplicating a tab', () => {
+    const a = store().tabs[0];
+    store().updateTab(a.id, { isBookmarked: true, isMuted: true, readingMode: true });
+    store().duplicateTab(a.id);
+    expect(store().tabs[1]).toMatchObject({ isBookmarked: true, isMuted: true, readingMode: true });
+  });
+
   it('toggles pin and mute', () => {
     const a = store().tabs[0];
     store().pinTab(a.id);

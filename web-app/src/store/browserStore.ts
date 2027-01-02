@@ -373,7 +373,17 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       duplicateTab: (id) => set(state => {
         const tab = state.tabs.find(t => t.id === id);
         if (!tab) return;
-        const newTab = { ...createTab(tab.url, tab.isIncognito), title: tab.title, favicon: tab.favicon, zoom: tab.zoom };
+        // Copy the per-tab state a user would expect to survive a duplicate. History
+        // is still reset by createTab; whether a copy should keep it is a separate decision.
+        const newTab = {
+          ...createTab(tab.url, tab.isIncognito),
+          title: tab.title,
+          favicon: tab.favicon,
+          zoom: tab.zoom,
+          isBookmarked: tab.isBookmarked,
+          isMuted: tab.isMuted,
+          readingMode: tab.readingMode,
+        };
         const idx = state.tabs.findIndex(t => t.id === id);
         state.tabs.splice(idx + 1, 0, newTab);
         state.activeTabId = newTab.id;
