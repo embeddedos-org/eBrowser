@@ -42,7 +42,9 @@ export function useKeyboardShortcuts() {
       else if (ctrl && e.key >= '1' && e.key <= '9') {
         prevent();
         const idx = parseInt(e.key) - 1;
-        if (idx < store.tabs.length) store.setActiveTab(store.tabs[idx].id);
+        // Same order as the tab bar, which shows pinned tabs first
+        const ordered = [...store.tabs.filter(t => t.isPinned), ...store.tabs.filter(t => !t.isPinned)];
+        if (idx < ordered.length) store.setActiveTab(ordered[idx].id);
       }
     };
 
