@@ -98,6 +98,11 @@ export function normalizeInput(input: string, searchUrl: (query: string) => stri
     }
   }
 
+  // localhost without a port has no dot, so the domain check below misses it
+  if (/^localhost(?:[/?#]\S*)?$/i.test(trimmed)) {
+    return new URL(`http://${trimmed}`).href;
+  }
+
   // Already a valid URL
   try {
     const url = new URL(trimmed);
