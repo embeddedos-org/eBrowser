@@ -36,15 +36,6 @@ jobs:
 
       - name: Build Release
         run: |
-          cmake -B build `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DBUILD_TESTING=OFF `
-            -DBUILD_SHARED_LIBS=OFF `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake"
-          cmake --build build --config Release --parallel
-
-      - name: Stage release files
-        run: |
           cmake -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
