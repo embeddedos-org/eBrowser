@@ -107,6 +107,14 @@ TEST(test_cors_specific) {
 }
 
 // --- Security Headers ---
+TEST(test_cookie_requires_name) {
+    eb_secure_cookie_t c;
+    ASSERT(eb_cookie_parse(&c, "flag; Path=/app") == false);
+    ASSERT(eb_cookie_parse(&c, "=value") == false);
+    ASSERT(eb_cookie_parse(&c, "a=b=c; Path=/") == true);
+    ASSERT(strcmp(c.value, "b=c") == 0);
+}
+
 TEST(test_hsts) {
     eb_security_headers_t h;
     eb_security_headers_init(&h);
@@ -192,6 +200,7 @@ int main(void) {
     RUN(test_store_get_string_too_small);
     RUN(test_mixed_content_detected); RUN(test_mixed_content_ok); RUN(test_secure_origin);
     RUN(test_cors_wildcard); RUN(test_cors_specific);
+    RUN(test_cookie_requires_name);
     RUN(test_hsts); RUN(test_nosniff); RUN(test_x_frame_deny); RUN(test_xss_protection_header);
     RUN(test_cookie_parse); RUN(test_cookie_secure_check); RUN(test_cookie_not_secure);
     RUN(test_csp_init);

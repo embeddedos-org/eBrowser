@@ -291,7 +291,8 @@ bool eb_cookie_parse(eb_secure_cookie_t *cookie, const char *set_cookie_header) 
     if (!cookie || !set_cookie_header) return false;
     memset(cookie, 0, sizeof(eb_secure_cookie_t));
     const char *eq = strchr(set_cookie_header, '=');
-    if (!eq) return false;
+    if (!eq || eq == set_cookie_header) return false;
+    if ((size_t)(eq - set_cookie_header) > strcspn(set_cookie_header, ";")) return false;
     size_t name_len = (size_t)(eq - set_cookie_header);
     if (name_len >= sizeof(cookie->name)) name_len = sizeof(cookie->name) - 1;
     memcpy(cookie->name, set_cookie_header, name_len);
