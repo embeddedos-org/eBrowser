@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- **Release: the Linux build and the Docker image build again**
+  - The Linux job ran the Windows build commands first and stopped there, so no release was made.
+  - The Docker file copied the browser from the wrong folder, with shell syntax that `COPY` does
+    not support.
+
 - **Rendering: borders and backgrounds are drawn at their CSS size**
   - A border is `border-width` pixels thick instead of one pixel more, and a background or
     border no longer covers an extra column and row to the right of and below its box.

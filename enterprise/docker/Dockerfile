@@ -42,7 +42,7 @@ RUN cd build/tests && ./load_test_combined || true
 
 # Strip binary for minimal size
 RUN strip build/tests/benchmark build/tests/load_test_combined 2>/dev/null || true && \
-    if [ -f build/eBrowser ]; then strip build/eBrowser; fi
+    if [ -f build/port/eBrowser ]; then strip build/port/eBrowser; fi
 
 # --- Stage 2: Minimal runtime image ---
 FROM ubuntu:22.04 AS runtime
@@ -56,7 +56,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt/ebrowser
 
 # Copy binaries
-COPY --from=builder /build/build/eBrowser ./ebrowser 2>/dev/null || true
+COPY --from=builder /build/build/port/eBrowser ./ebrowser
 COPY --from=builder /build/build/tests/benchmark ./benchmark
 COPY --from=builder /build/build/tests/load_test_combined ./load_test
 
