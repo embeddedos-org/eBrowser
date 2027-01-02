@@ -217,7 +217,7 @@ const SEARCH_ENGINES: Record<SearchEngine, SearchEngineConfig> = {
   custom: { id: 'custom', name: 'Custom', url: '', icon: '⚙️' },
 };
 
-function createTab(url: string, isIncognito = false): Tab {
+function createTab(url: string, isIncognito = false, zoom = 100): Tab {
   return {
     id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     url,
@@ -232,7 +232,7 @@ function createTab(url: string, isIncognito = false): Tab {
     isMuted: false,
     isPinned: false,
     isBookmarked: false,
-    zoom: 100,
+    zoom,
     history: [url],
     historyIndex: 0,
     createdAt: new Date(),
@@ -277,7 +277,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       // Actions
       openTab: (url = 'about:newtab', isIncognito) => set(state => {
         const incognito = isIncognito ?? state.tabs.find(t => t.id === state.activeTabId)?.isIncognito ?? false;
-        const tab = createTab(url, incognito);
+        const tab = createTab(url, incognito, state.settings.defaultZoom);
         state.tabs.push(tab);
         state.activeTabId = tab.id;
       }),
@@ -290,7 +290,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
         if (state.recentlyClosed.length > 20) state.recentlyClosed.pop();
         state.tabs.splice(idx, 1);
         if (state.tabs.length === 0) {
-          const newTab = createTab('about:newtab');
+          const newTab = createTab('about:newtab', false, state.settings.defaultZoom);
           state.tabs.push(newTab);
           state.activeTabId = newTab.id;
         } else if (state.activeTabId === id) {
@@ -387,14 +387,14 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       }),
 
       openIncognito: (url) => set(state => {
-        const tab = createTab(url ?? 'about:newtab', true);
+        const tab = createTab(url ?? 'about:newtab', true, state.settings.defaultZoom);
         state.tabs.push(tab);
         state.activeTabId = tab.id;
       }),
 
       closeAllTabs: () => set(state => {
         state.recentlyClosed.unshift(...state.tabs.map(t => ({ url: t.url, title: t.title, closedAt: new Date() })));
-        const newTab = createTab('about:newtab');
+        const newTab = createTab('about:newtab', false, state.settings.defaultZoom);
         state.tabs = [newTab];
         state.activeTabId = newTab.id;
       }),
@@ -410,7 +410,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       reopenLastClosed: () => set(state => {
         const last = state.recentlyClosed.shift();
         if (!last) return;
-        const tab = createTab(last.url);
+        const tab = createTab(last.url, false, state.settings.defaultZoom);
         tab.title = last.title;
         state.tabs.push(tab);
         state.activeTabId = tab.id;
