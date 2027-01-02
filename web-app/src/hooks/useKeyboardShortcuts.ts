@@ -33,6 +33,8 @@ export function useKeyboardShortcuts() {
       else if (ctrl && e.key === '+' || ctrl && e.key === '=') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: Math.min(t.zoom + 10, 300) }); }
       else if (ctrl && e.key === '-') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: Math.max(t.zoom - 10, 25) }); }
       else if (ctrl && e.key === '0') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { zoom: 100 }); }
+      else if (ctrl && e.key === ',') { prevent(); store.navigateTo('ebrowser://settings'); }
+      else if (alt && !ctrl && e.code === 'KeyR') { prevent(); const t = store.getActiveTab(); if (t) store.updateTab(t.id, { readingMode: !t.readingMode }); }
       else if (e.key === 'F11') { prevent(); store.toggleFullscreen(); }
       else if (e.key === 'Escape') {
         if (store.showCommandPalette) { prevent(); store.toggleCommandPalette(); }
