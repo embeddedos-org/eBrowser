@@ -59,9 +59,21 @@ bool eb_js_call_function(eb_js_ctx_t *ctx, const char *name) {
     return true;
 }
 
+/* A cleared slot for a new timer: one whose timer has ended, or the next unused
+ * one. NULL when all are active. */
+static eb_js_timer_t *take_timer_slot(eb_js_ctx_t *ctx) {
+    eb_js_timer_t *t = NULL;
+    for (int i = 0; i < ctx->timer_count && !t; i++)
+        if (!ctx->timers[i].active) t = &ctx->timers[i];
+    if (!t && ctx->timer_count < EB_JS_MAX_TIMERS) t = &ctx->timers[ctx->timer_count++];
+    if (t) memset(t, 0, sizeof(*t));
+    return t;
+}
+
 int eb_js_set_timeout(eb_js_ctx_t *ctx, const char *callback, int ms) {
-    if (!ctx || !ctx->initialized || !callback || ctx->timer_count >= EB_JS_MAX_TIMERS) return -1;
-    eb_js_timer_t *t = &ctx->timers[ctx->timer_count++];
+    if (!ctx || !ctx->initialized || !callback) return -1;
+    eb_js_timer_t *t = take_timer_slot(ctx);
+    if (!t) return -1;
     t->id = ctx->next_timer_id++;
     t->interval_ms = ms;
     t->repeat = false;
@@ -72,8 +84,9 @@ int eb_js_set_timeout(eb_js_ctx_t *ctx, const char *callback, int ms) {
 }
 
 int eb_js_set_interval(eb_js_ctx_t *ctx, const char *callback, int ms) {
-    if (!ctx || !ctx->initialized || !callback || ctx->timer_count >= EB_JS_MAX_TIMERS) return -1;
-    eb_js_timer_t *t = &ctx->timers[ctx->timer_count++];
+    if (!ctx || !ctx->initialized || !callback) return -1;
+    eb_js_timer_t *t = take_timer_slot(ctx);
+    if (!t) return -1;
     t->id = ctx->next_timer_id++;
     t->interval_ms = ms;
     t->repeat = true;
