@@ -17,46 +17,49 @@ void eb_tb_init(eb_tracker_blocker_t *tb) {
 
 void eb_tb_destroy(eb_tracker_blocker_t *tb) { if (tb) memset(tb, 0, sizeof(*tb)); }
 
+/* '^' in a filter stands for a separator: anything but a letter, a digit or one
+ * of "_-.%", or the end of the URL. */
+static bool is_separator(char c) {
+    return !isalnum((unsigned char)c) && !strchr("_-.%", c);
+}
+
+/* Matches p at the start of u, or anywhere in u when floating is set. The end
+ * of the URL is left open unless p ends in '|'. */
+static bool glob_match(const char *p, const char *u, bool floating) {
+    const char *retry_p = floating ? p : NULL, *retry_u = u;
+    while (*p) {
+        if (*p == '*') { retry_p = ++p; retry_u = u; continue; }
+        if (*p == '|' && p[1] == '\0' && *u == '\0') return true;
+        if (*u && (tolower((unsigned char)*p) == tolower((unsigned char)*u) || (*p == '^' && is_separator(*u)))) {
+            p++; u++; continue;
+        }
+        if (*u == '\0') {
+            if (*p != '^') return false;
+            p++; continue;
+        }
+        if (!retry_p) return false;
+        p = retry_p; u = ++retry_u;
+    }
+    return true;
+}
+
+/* ||domain   at the start of the host or of one of its parent domains
+ * |url       at the start of the URL
+ * pattern    anywhere in the URL */
 static bool pattern_match(const char *pat, const char *url) {
     if (!pat || !url) return false;
-    /* Simple wildcard matching for filter patterns:
-       ||domain^ matches domain and subdomains
-       *pattern* matches anywhere in URL
-       |url matches start of URL */
     if (pat[0] == '|' && pat[1] == '|') {
-        /* Domain anchor: ||example.com^ */
-        const char *dom = pat + 2;
-        const char *end = strchr(dom, '^');
-        size_t dlen = end ? (size_t)(end - dom) : strlen(dom);
         const char *host = strstr(url, "://");
-        if (host) host += 3; else host = url;
-        const char *hend = strchr(host, '/');
-        size_t hlen = hend ? (size_t)(hend - host) : strlen(host);
-        /* Check if host ends with domain */
-        if (hlen >= dlen) {
-            const char *suffix = host + hlen - dlen;
-            if (strncasecmp(suffix, dom, dlen) == 0) {
-                if (suffix == host || *(suffix-1) == '.') return true;
-            }
-        }
+        host = host ? host + 3 : url;
+        size_t len = strcspn(host, "/?#");
+        for (size_t i = len; i > 0; i--)
+            if (host[i-1] == '@') { host += i; len -= i; break; }
+        for (size_t i = 0; i < len; i++)
+            if ((i == 0 || host[i-1] == '.') && glob_match(pat + 2, host + i, false)) return true;
         return false;
     }
-    if (pat[0] == '|') {
-        return strncasecmp(url, pat+1, strlen(pat+1)) == 0;
-    }
-    /* Simple substring/wildcard match */
-    const char *p = pat, *u = url;
-    while (*p && *u) {
-        if (*p == '*') { p++;
-            if (!*p) return true;
-            const char *f = strcasestr(u, p);
-            if (!f) return false;
-            u = f; continue;
-        }
-        if (tolower((unsigned char)*p) != tolower((unsigned char)*u)) return false;
-        p++; u++;
-    }
-    return *p == '\0' || (*p == '*' && *(p+1) == '\0');
+    if (pat[0] == '|') return glob_match(pat + 1, url, false);
+    return glob_match(pat, url, true);
 }
 
 int eb_tb_parse_filter_line(eb_tracker_blocker_t *tb, const char *line) {
