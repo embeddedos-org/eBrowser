@@ -22,6 +22,9 @@ export interface ParsedURL {
 
 const INTERNAL_SCHEMES = new Set(['about:', 'chrome:', 'ebrowser:', 'data:', 'blob:', 'javascript:']);
 
+/** Schemes that have no "//" part. Any other "word:" is text to search for. */
+const OPAQUE_SCHEMES = new Set(['mailto:', 'tel:', 'sms:', 'view-source:', 'magnet:']);
+
 /** Dotted-quad IPv4 literal, as URL.hostname normalises it. */
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
@@ -101,7 +104,7 @@ export function normalizeInput(input: string, searchUrl: (query: string) => stri
   // Already a valid URL
   try {
     const url = new URL(trimmed);
-    return url.href;
+    if (url.href.startsWith(`${url.protocol}//`) || OPAQUE_SCHEMES.has(url.protocol)) return url.href;
   } catch {
     // Not a valid URL
   }
