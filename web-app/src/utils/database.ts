@@ -158,6 +158,10 @@ class EBrowserDatabase extends Dexie {
       notes: '++id, title, createdAt',
       sitePermissions: '++id, origin, permission',
     });
+    // The list of notes is sorted by updatedAt, which needs an index
+    this.version(2).stores({
+      notes: '++id, title, createdAt, updatedAt',
+    });
   }
 }
 
