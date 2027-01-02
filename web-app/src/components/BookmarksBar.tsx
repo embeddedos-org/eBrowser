@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
-import { bookmarkDB, type Bookmark } from '@/utils/database';
+import { bookmarkDB, onDataChange, type Bookmark } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
 
 export default function BookmarksBar() {
@@ -8,7 +8,9 @@ export default function BookmarksBar() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
 
   useEffect(() => {
-    bookmarkDB.getAll().then(bms => setBookmarks(bms.slice(0, 20)));
+    const load = () => { bookmarkDB.getAll().then(bms => setBookmarks(bms.slice(0, 20))); };
+    load();
+    return onDataChange('bookmarks', load);
   }, []);
 
   const handleNavigate = (url: string) => {

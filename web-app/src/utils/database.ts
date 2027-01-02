@@ -163,19 +163,35 @@ class EBrowserDatabase extends Dexie {
 
 export const db = new EBrowserDatabase();
 
+// Change notifications, for lists that stay on screen while the data changes
+type DataTopic = 'history' | 'bookmarks';
+const dataListeners: Record<DataTopic, Set<() => void>> = { history: new Set(), bookmarks: new Set() };
+
+/** Calls listener after every change of the topic. Returns the function that stops it. */
+export function onDataChange(topic: DataTopic, listener: () => void): () => void {
+  dataListeners[topic].add(listener);
+  return () => { dataListeners[topic].delete(listener); };
+}
+
+async function notifyAfter<T>(topic: DataTopic, change: PromiseLike<T>): Promise<T> {
+  const result = await change;
+  dataListeners[topic].forEach(listener => listener());
+  return result;
+}
+
 // History helpers
 export const historyDB = {
   async add(url: string, title: string, favicon?: string) {
     const existing = await db.history.where('url').equals(url).first();
     if (existing?.id) {
-      await db.history.update(existing.id, {
+      await notifyAfter('history', db.history.update(existing.id, {
         visitedAt: new Date(),
         visitCount: (existing.visitCount || 1) + 1,
         title,
         favicon,
-      });
+      }));
     } else {
-      await db.history.add({ url, title, favicon, visitedAt: new Date(), visitCount: 1 });
+      await notifyAfter('history', db.history.add({ url, title, favicon, visitedAt: new Date(), visitCount: 1 }));
     }
   },
   async getRecent(limit = 100) {
@@ -189,17 +205,17 @@ export const historyDB = {
       .toArray();
   },
   async clear() {
-    return db.history.clear();
+    return notifyAfter('history', db.history.clear());
   },
   async deleteEntry(id: number) {
-    return db.history.delete(id);
+    return notifyAfter('history', db.history.delete(id));
   },
 };
 
 // Bookmark helpers
 export const bookmarkDB = {
   async add(bookmark: Omit<Bookmark, 'id' | 'createdAt'>) {
-    return db.bookmarks.add({ ...bookmark, createdAt: new Date() });
+    return notifyAfter('bookmarks', db.bookmarks.add({ ...bookmark, createdAt: new Date() }));
   },
   async getAll() {
     return db.bookmarks.orderBy('createdAt').reverse().toArray();
@@ -217,10 +233,10 @@ export const bookmarkDB = {
       .toArray();
   },
   async delete(id: number) {
-    return db.bookmarks.delete(id);
+    return notifyAfter('bookmarks', db.bookmarks.delete(id));
   },
   async update(id: number, changes: Partial<Bookmark>) {
-    return db.bookmarks.update(id, changes);
+    return notifyAfter('bookmarks', db.bookmarks.update(id, changes));
   },
   async isBookmarked(url: string) {
     const count = await db.bookmarks.where('url').equals(url).count();
