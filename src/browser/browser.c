@@ -428,7 +428,8 @@ static lv_obj_t *create_tab_button(lv_obj_t *parent, eb_browser_t *b, int idx, b
 
     lv_obj_t *title = lv_label_create(tab);
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(title, EB_TAB_WIDTH - 64);
+    /* One line high, so that a long title ends in dots instead of wrapping. */
+    lv_obj_set_size(title, EB_TAB_WIDTH - 64, lv_font_get_line_height(&lv_font_montserrat_12));
     const char *t = b->tabs[idx].title[0] ? b->tabs[idx].title : "New Tab";
     if (incog) {
         char buf[260];
@@ -490,6 +491,33 @@ static void rebuild_tab_strip(eb_browser_t *b) {
 }
 
 void eb_browser_refresh_tabs(eb_browser_t *browser) { rebuild_tab_strip(browser); }
+
+/* Name the active tab after the page that was just loaded into it. A page
+ * without a title is named by its address; otherwise the tab, and a bookmark
+ * made from it, would keep the title of the page before it. */
+static void set_tab_title(eb_browser_t *b, const char *title) {
+    eb_tab_t *tab = &b->tabs[b->active_tab];
+    if (!title || !title[strspn(title, " \t\r\n\f")]) title = tab->url;
+
+    /* Line breaks and runs of spaces become one space, as the tab is one line. */
+    const char *p = title + strspn(title, " \t\r\n\f");
+    size_t n = 0;
+    while (*p && n < sizeof(tab->title) - 1) {
+        size_t gap = strspn(p, " \t\r\n\f");
+        p += gap;
+        if (!gap) tab->title[n++] = *p++;
+        else if (*p) tab->title[n++] = ' ';
+    }
+    /* Do not cut a UTF-8 character in two: drop the part that fits. */
+    if (((unsigned char)*p & 0xC0) == 0x80) {
+        size_t m = n;
+        while (m > 0 && n - m < 3 && ((unsigned char)tab->title[m - 1] & 0xC0) == 0x80) m--;
+        if (m > 0 && ((unsigned char)tab->title[m - 1] & 0xC0) == 0xC0) n = m - 1;
+    }
+    tab->title[n] = '\0';
+    tab->loading = false; /* the strip drawn below shows a loaded page */
+    rebuild_tab_strip(b);
+}
 
 /* ===== Bookmarks bar (Phase C) ===== */
 typedef struct {
@@ -735,6 +763,7 @@ static void show_engine_fallback_page(eb_browser_t *b, const char *url,
                                       const char *html, size_t len) {
     if (!b || !b->page_area) return;
     lv_obj_clean(b->page_area);
+    set_tab_title(b, NULL);
 
     /* Try Reader Mode first if the page parses and qualifies. */
     bool used_reader = false;
@@ -1098,15 +1127,30 @@ void eb_browser_deinit(eb_browser_t *browser) {
 }
 
 static void render_html(eb_browser_t *browser, const char *html, size_t len) {
-    if (!browser || !html || len == 0) return;
+    if (!browser || !html) return;
 
     lv_obj_clean(browser->page_area);
 
+    if (len == 0) { /* an empty page */
+        set_tab_title(browser, NULL);
+        eb_browser_set_status(browser, "Done");
+        return;
+    }
+
     eb_dom_node_t *dom = eb_html_parse(html, len);
     if (!dom) {
+        set_tab_title(browser, NULL);
         eb_browser_set_status(browser, "Error: Failed to parse HTML");
         return;
     }
+
+    const char *title = NULL;
+    eb_dom_node_t *title_node = eb_dom_find_by_tag(dom, "title");
+    if (title_node && title_node->child_count > 0 &&
+        title_node->children[0]->type == EB_NODE_TEXT) {
+        title = title_node->children[0]->text;
+    }
+    set_tab_title(browser, title);
 
     /* Reader Mode (Phase J) — render through eb_reader_extract instead of layout. */
     if (browser->reader_mode_active) {
@@ -1152,14 +1196,6 @@ static void render_html(eb_browser_t *browser, const char *html, size_t len) {
         eb_color_t bg = {255, 255, 255, 255};
         eb_render_clear(&rt, bg);
         eb_render_paint(&rt, root_box);
-    }
-
-    eb_dom_node_t *title_node = eb_dom_find_by_tag(dom, "title");
-    if (title_node && title_node->child_count > 0 &&
-        title_node->children[0]->type == EB_NODE_TEXT) {
-        strncpy(browser->tabs[browser->active_tab].title,
-                title_node->children[0]->text, 255);
-        rebuild_tab_strip(browser);
     }
 
     eb_dom_destroy(dom);

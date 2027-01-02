@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **Tabs: a page without a title no longer keeps the title of the page before it**
+  - The tab of a page without a title, of an empty page, of a response that is not HTML, or of a
+    page that did not load shows the address. A bookmark made from it gets that name too.
+  - An empty page is shown as empty; the page before it no longer stays on screen.
+  - The tab also shows the page's title in Reader Mode, and its icon no longer stays on "loading".
+  - The title is one line: line breaks in it become spaces, and one too long for the tab ends in dots.
+
 - **Rendering: borders and backgrounds are drawn at their CSS size**
   - A border is `border-width` pixels thick instead of one pixel more, and a background or
     border no longer covers an extra column and row to the right of and below its box.

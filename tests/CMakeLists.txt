@@ -45,13 +45,19 @@ add_executable(test_platform test_platform.c)
 target_link_libraries(test_platform PRIVATE eBrowser_platform)
 add_test(NAME test_platform COMMAND test_platform)
 
-# Drives the browser shell on a headless LVGL display. HOME points at the build
-# folder so that the test does not read the user's bookmarks and settings.
+# These drive the browser shell on a headless LVGL display. HOME points at the build
+# folder so that they do not read the user's bookmarks and settings.
 if(TARGET eBrowser_browser)
     add_executable(test_browser_history test_browser_history.c)
     target_link_libraries(test_browser_history PRIVATE eBrowser_browser)
     add_test(NAME test_browser_history COMMAND test_browser_history)
     set_tests_properties(test_browser_history PROPERTIES
+        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}")
+
+    add_executable(test_browser_title test_browser_title.c)
+    target_link_libraries(test_browser_title PRIVATE eBrowser_browser)
+    add_test(NAME test_browser_title COMMAND test_browser_title)
+    set_tests_properties(test_browser_title PROPERTIES
         ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
