@@ -20,6 +20,33 @@ static void trim(char *s) {
     while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
 }
 
+static uint8_t color_byte(double v) {
+    if (!(v > 0)) return 0;
+    return v >= 255 ? 255 : (uint8_t)(v + 0.5);
+}
+
+/* Parses the arguments of rgb() and rgba(), from after the '(' to the ')':
+ * three color values and an optional alpha, as numbers or percentages,
+ * separated by commas or by spaces and a '/'. */
+static bool parse_rgb_arguments(const char *p, eb_color_t *c) {
+    double v[4] = {0, 0, 0, 255};
+    int n = 0;
+    while (n < 4) {
+        char *end;
+        double d = strtod(p, &end);
+        if (end == p) return false;
+        p = end;
+        if (*p == '%') { v[n++] = d * 255 / 100; p++; }
+        else { v[n] = n == 3 ? d * 255 : d; n++; }
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == ')') break;
+        if (*p == ',' || *p == '/') p++;
+    }
+    if (n < 3 || *p != ')') return false;
+    c->r = color_byte(v[0]); c->g = color_byte(v[1]); c->b = color_byte(v[2]); c->a = color_byte(v[3]);
+    return true;
+}
+
 /* Parses one CSS color value into *out. Returns false, and leaves *out
  * unchanged, when str is not a color this parser understands. */
 static bool parse_color_value(const char *str, eb_color_t *out) {
@@ -39,14 +66,10 @@ static bool parse_color_value(const char *str, eb_color_t *out) {
         *out = c;
         return true;
     }
-    if (strncasecmp(str, "rgb(", 4) == 0) {
-        int r, g, b;
-        if (sscanf(str, "rgb(%d,%d,%d)", &r, &g, &b) == 3 || sscanf(str, "rgb( %d , %d , %d )", &r, &g, &b) == 3) {
-            c.r = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r); c.g = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g); c.b = (uint8_t)(b < 0 ? 0 : b > 255 ? 255 : b);
-            *out = c;
-            return true;
-        }
-        return false;
+    if (strncasecmp(str, "rgb(", 4) == 0 || strncasecmp(str, "rgba(", 5) == 0) {
+        if (!parse_rgb_arguments(strchr(str, '(') + 1, &c)) return false;
+        *out = c;
+        return true;
     }
     struct { const char *name; uint8_t r, g, b; } named[] = {
         {"black",0,0,0},{"white",255,255,255},{"red",255,0,0},{"green",0,128,0},{"blue",0,0,255},{"yellow",255,255,0},
