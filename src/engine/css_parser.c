@@ -32,8 +32,11 @@ static bool parse_color_value(const char *str, eb_color_t *out) {
         size_t len = 0;
         const char *p = str;
         while (isxdigit((unsigned char)*p)) { p++; len++; }
-        if (len != 6 && len != 3) return false;
+        if (len != 8 && len != 6 && len != 4 && len != 3) return false;
         sscanf(str, "%x", &hex);
+        /* #rrggbbaa and #rgba: the last digits are the alpha value. */
+        if (len == 8) { c.a = (uint8_t)(hex & 0xFF); hex >>= 8; len = 6; }
+        else if (len == 4) { c.a = (uint8_t)((hex & 0xF) * 17); hex >>= 4; len = 3; }
         if (len == 6) { c.r = (uint8_t)((hex >> 16) & 0xFF); c.g = (uint8_t)((hex >> 8) & 0xFF); c.b = (uint8_t)(hex & 0xFF); }
         else { c.r = (uint8_t)(((hex >> 8) & 0xF) * 17); c.g = (uint8_t)(((hex >> 4) & 0xF) * 17); c.b = (uint8_t)((hex & 0xF) * 17); }
         *out = c;
