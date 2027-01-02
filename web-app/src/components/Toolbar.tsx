@@ -60,10 +60,6 @@ export default function Toolbar() {
       setAddressValue(activeTab?.displayUrl ?? '');
       setShowDropdown(false);
       inputRef.current?.blur();
-    } else if (e.key === 'ArrowDown' && showDropdown) {
-      // Focus first dropdown item
-      const firstItem = dropdownRef.current?.querySelector('[data-dropdown-item]') as HTMLElement;
-      firstItem?.focus();
     }
   };
 
