@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { RefreshCw, X, Copy, Pin, PinOff, Volume2, VolumeX, ExternalLink, BookOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,12 @@ interface Props {
 export default function TabContextMenu({ tab, x, y, onClose }: Props) {
   const { t } = useTranslation();
   const store = useBrowserStore();
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
 
   const items = [
     { icon: <RefreshCw size={13} />, label: t('browser.reload'), action: () => store.reload(tab.id) },
