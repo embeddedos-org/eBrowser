@@ -94,6 +94,17 @@ export default function SettingsPage() {
                 <option value="custom">Custom URL</option>
               </select>
             </SettingRow>
+            {settings.newTabPage === 'custom' && (
+              <SettingRow label="Custom New Tab URL" description="The page to open in a new tab">
+                <input
+                  type="text"
+                  value={settings.customNewTabUrl ?? ''}
+                  onChange={(e) => handleChange('customNewTabUrl', e.target.value)}
+                  placeholder="https://example.com"
+                  className="input w-64"
+                />
+              </SettingRow>
+            )}
             <SettingRow label="Show Bookmarks Bar" description="Display bookmarks bar below the toolbar">
               <Toggle checked={settings.showBookmarksBar} onChange={(v) => handleChange('showBookmarksBar', v)} />
             </SettingRow>
