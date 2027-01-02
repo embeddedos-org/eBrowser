@@ -181,13 +181,16 @@ int eb_http_get(const char *url, eb_http_response_t *resp) {
 
     char request[2048];
     snprintf(request, sizeof(request),
-             "GET %s HTTP/1.1\r\n"
+             "GET %s%s%s HTTP/1.1\r\n"
              "Host: %s\r\n"
              "User-Agent: eBrowser/0.1\r\n"
              "Accept: text/html,application/xhtml+xml,*/*\r\n"
              "Connection: close\r\n"
              "\r\n",
-             parsed.path[0] ? parsed.path : "/", parsed.host);
+             parsed.path[0] ? parsed.path : "/",
+             parsed.query[0] ? "?" : "",
+             parsed.query[0] ? parsed.query : "",
+             parsed.host);
 
     if (send_all(sock, request, strlen(request), tls) != 0) {
         if (tls) { eb_tls_close(tls); eb_tls_free(tls); }
@@ -248,14 +251,17 @@ int eb_http_post(const char *url, const char *body, size_t body_len, eb_http_res
 
     char header[2048];
     snprintf(header, sizeof(header),
-             "POST %s HTTP/1.1\r\n"
+             "POST %s%s%s HTTP/1.1\r\n"
              "Host: %s\r\n"
              "User-Agent: eBrowser/0.1\r\n"
              "Content-Length: %zu\r\n"
              "Content-Type: application/x-www-form-urlencoded\r\n"
              "Connection: close\r\n"
              "\r\n",
-             parsed.path[0] ? parsed.path : "/", parsed.host, body_len);
+             parsed.path[0] ? parsed.path : "/",
+             parsed.query[0] ? "?" : "",
+             parsed.query[0] ? parsed.query : "",
+             parsed.host, body_len);
 
     if (send_all(sock, header, strlen(header), tls) != 0 ||
         (body && body_len > 0 && send_all(sock, body, body_len, tls) != 0)) {
