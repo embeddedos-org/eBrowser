@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- **Release: the Linux build and the Docker image build again**
+- **Release: the mistakes that stopped the Linux build and the Docker image are fixed**
   - The Linux job ran the Windows build commands first and stopped there, so no release was made.
   - The Docker file copied the browser from the wrong folder, with shell syntax that `COPY` does
     not support.

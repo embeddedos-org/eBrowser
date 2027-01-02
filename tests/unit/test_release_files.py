@@ -18,7 +18,7 @@ POWERSHELL_RE = re.compile(r"`\s*$|\$env:", re.MULTILINE)
 
 
 def workflow_steps(text):
-    """Return (job, step name, step text) for each named step of a workflow.
+    """Return (job, step name, step text) for each step of a workflow.
 
     Written without a YAML library, because CI installs only pytest.
     """
@@ -28,10 +28,17 @@ def workflow_steps(text):
         header = re.match(r"  ([\w-]+):\s*$", block, re.MULTILINE)
         if header:
             job = header.group(1)
-        name = re.match(r"      - name: (.+)", block)
-        if name:
-            steps.append((job, name.group(1).strip(), block))
+        if block.startswith("      - "):
+            name = re.match(r"      - name: (.+)", block)
+            steps.append((job, name.group(1).strip() if name else "(no name)", block))
     return steps
+
+
+class TestWorkflowSteps(unittest.TestCase):
+    def test_steps_without_a_name_are_returned_too(self):
+        text = "jobs:\n  build:\n    steps:\n      - run: one\n      - name: Two\n        run: two\n"
+        self.assertEqual([(job, name) for job, name, _ in workflow_steps(text)],
+                         [("build", "(no name)"), ("build", "Two")])
 
 
 class TestReleaseWorkflow(unittest.TestCase):
