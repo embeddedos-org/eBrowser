@@ -30,6 +30,14 @@ TEST(test_parse_full_url) {
     ASSERT(strcmp(u.fragment, "section") == 0);
 }
 
+TEST(test_host_is_lowercased) {
+    eb_url_t u;
+    ASSERT(eb_url_parse("HTTPS://Example.COM/Path?Q=A", &u));
+    ASSERT(strcmp(u.host, "example.com") == 0);
+    ASSERT(strcmp(u.path, "/Path") == 0);
+    ASSERT(strcmp(u.query, "Q=A") == 0);
+}
+
 TEST(test_parse_http_simple) {
     eb_url_t u;
     ASSERT(eb_url_parse("http://test.org/page", &u));
@@ -307,6 +315,7 @@ int main(void) {
     RUN(test_default_port_unknown);
     RUN(test_default_port_null);
     RUN(test_parse_full_url);
+    RUN(test_host_is_lowercased);
     RUN(test_parse_http_simple);
     RUN(test_parse_https_default_port);
     RUN(test_parse_no_path);
