@@ -83,6 +83,23 @@ TEST(test_multiple_tabs) {
     eb_tabmgr_destroy(&tm);
 }
 
+TEST(test_auto_hibernate_keeps_split_tabs) {
+    static eb_tab_manager_t tm;
+    eb_tabmgr_init(&tm);
+
+    int a = eb_tabmgr_new(&tm, "https://a.test", false);
+    int b = eb_tabmgr_new(&tm, "https://b.test", false);
+    int c = eb_tabmgr_new(&tm, "https://c.test", false);
+    eb_tabmgr_split(&tm, b, c);
+    eb_tabmgr_get(&tm, a)->last_accessed = eb_tabmgr_get(&tm, b)->last_accessed = 1;
+    eb_tabmgr_auto_hibernate(&tm, 60);
+    ASSERT(eb_tabmgr_get(&tm, a)->hibernated);
+    ASSERT(!eb_tabmgr_get(&tm, b)->hibernated);
+    eb_tabmgr_unsplit(&tm);
+    eb_tabmgr_auto_hibernate(&tm, 60);
+    ASSERT(eb_tabmgr_get(&tm, b)->hibernated);
+}
+
 TEST(test_switch_tab) {
     static eb_tab_manager_t tm;
     eb_tabmgr_init(&tm);
@@ -468,6 +485,7 @@ int main(void) {
     RUN(test_closing_a_split_tab_ends_the_split);
     RUN(test_close_tab_before_active_keeps_active);
     RUN(test_close_tab_after_active_keeps_active);
+    RUN(test_auto_hibernate_keeps_split_tabs);
     RUN(test_close_active_tab_activates_right_neighbour);
     RUN(test_close_saves_to_recently_closed); RUN(test_reopen_closed);
     RUN(test_duplicate_tab); RUN(test_pin_tab); RUN(test_mute_tab);
