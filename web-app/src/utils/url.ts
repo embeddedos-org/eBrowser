@@ -3,6 +3,8 @@
  * Handles URL parsing, validation, normalization, and security checks.
  */
 
+import { getDomain as getRegistrableDomain } from 'tldts';
+
 export interface ParsedURL {
   href: string;
   protocol: string;
@@ -36,7 +38,7 @@ export function parseURL(input: string): ParsedURL | null {
     const isIpLiteral = hostname.startsWith('[') || IPV4_RE.test(hostname);
     const parts = hostname.replace(/\.$/, '').split('.');
     const tld = isIpLiteral ? undefined : parts.length >= 2 ? parts[parts.length - 1] : hostname;
-    const domain = isIpLiteral ? hostname : parts.length >= 2 ? parts.slice(-2).join('.') : hostname;
+    const domain = isIpLiteral ? hostname : getRegistrableDomain(parts.join('.')) ?? hostname;
 
     return {
       href: url.href,
