@@ -55,6 +55,28 @@ if(TARGET eBrowser_browser)
         ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
+# The settings file is found through HOME, which the test points at the build
+# folder. Windows uses the user's real %APPDATA% folder instead, so the test is
+# not built there.
+if(TARGET eBrowser_browser AND NOT WIN32)
+    set(settings_home ${CMAKE_CURRENT_BINARY_DIR}/settings_home)
+    file(MAKE_DIRECTORY ${settings_home}/.config/eBrowser)
+    add_executable(test_settings test_settings.c)
+    target_compile_definitions(test_settings PRIVATE SETTINGS_HOME="${settings_home}")
+    target_link_libraries(test_settings PRIVATE eBrowser_browser)
+    add_test(NAME test_settings COMMAND test_settings)
+
+    # Only these platforms create the profile folder.
+    if(NOT eBrowser_PLATFORM_EOS AND NOT eBrowser_PLATFORM_WEB)
+        set(profile_home ${CMAKE_CURRENT_BINARY_DIR}/profile_home)
+        file(MAKE_DIRECTORY ${profile_home})
+        add_executable(test_profile_folder test_profile_folder.c)
+        target_compile_definitions(test_profile_folder PRIVATE PROFILE_HOME="${profile_home}")
+        target_link_libraries(test_profile_folder PRIVATE eBrowser_browser)
+        add_test(NAME test_profile_folder COMMAND test_profile_folder)
+    endif()
+endif()
+
 add_executable(test_crypto test_crypto.c)
 target_link_libraries(test_crypto PRIVATE eBrowser_security)
 add_test(NAME test_crypto COMMAND test_crypto)

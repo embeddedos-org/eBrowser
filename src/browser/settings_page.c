@@ -17,6 +17,8 @@
 //
 #include "eBrowser/settings_page.h"
 #include "eBrowser/secure_storage.h"
+#include "eBrowser/platform.h"
+#include "eBrowser/logger.h"
 #include "lvgl.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +48,8 @@ static void resolve_settings_path(char *out, size_t outsz) {
     const char *home = getenv("HOME");
     if (!home) home = ".";
     snprintf(out, outsz, "%s/.config/eBrowser/settings.kv", home);
+    if (!eb_platform_make_parent_dirs(out))
+        EB_LOG_W("settings", "cannot create the folder of '%s'", out);
 }
 
 bool eb_settings_init(void) {
@@ -54,9 +58,11 @@ bool eb_settings_init(void) {
     resolve_settings_path(path, sizeof(path));
 
     if (eb_store_init(&s_store, path) != EB_STORE_OK) return false;
-    if (eb_store_open(&s_store, EB_SETTINGS_DEV_KEY) != EB_STORE_OK) return false;
-    /* Best-effort load — empty/missing file is fine for first launch. */
+    /* Best-effort load — empty/missing file is fine for first launch. It has to
+     * come before the open: the file holds the salt of the key, and loading it
+     * locks the store. */
     (void)eb_store_load(&s_store);
+    if (eb_store_open(&s_store, EB_SETTINGS_DEV_KEY) != EB_STORE_OK) return false;
     s_store_open = true;
     return true;
 }
