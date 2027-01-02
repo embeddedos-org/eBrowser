@@ -100,13 +100,27 @@ int eb_tb_parse_filter_line(eb_tracker_blocker_t *tb, const char *line) {
 
     if (opts) {
         opts++;
-        if (strstr(opts, "third-party")) f->third_party_only = true;
-        if (strstr(opts, "first-party")) f->first_party_only = true;
-        if (strstr(opts, "script")) f->resource_types = EB_TB_RES_SCRIPT;
-        if (strstr(opts, "image")) f->resource_types = EB_TB_RES_IMAGE;
-        if (strstr(opts, "stylesheet")) f->resource_types = EB_TB_RES_STYLESHEET;
-        if (strstr(opts, "xmlhttprequest")) f->resource_types = EB_TB_RES_XHR;
-        if (strstr(opts, "popup")) f->resource_types = EB_TB_RES_POPUP;
+        static const struct { const char *name; uint32_t type; } types[] = {
+            {"script", EB_TB_RES_SCRIPT}, {"image", EB_TB_RES_IMAGE}, {"stylesheet", EB_TB_RES_STYLESHEET},
+            {"font", EB_TB_RES_FONT}, {"xmlhttprequest", EB_TB_RES_XHR}, {"media", EB_TB_RES_MEDIA},
+            {"websocket", EB_TB_RES_WEBSOCKET}, {"document", EB_TB_RES_DOCUMENT}, {"popup", EB_TB_RES_POPUP}
+        };
+        /* "script,image" applies to both; "~script" to everything else. */
+        uint32_t only = 0, except = 0;
+        for (const char *o = opts; *o; ) {
+            size_t n = strcspn(o, ",");
+            const char *next = o[n] ? o + n + 1 : o + n;
+            bool negated = *o == '~';
+            if (negated) { o++; n--; }
+            if (n == 11 && strncmp(o, "third-party", n) == 0) { if (negated) f->first_party_only = true; else f->third_party_only = true; }
+            if (n == 11 && strncmp(o, "first-party", n) == 0) { if (negated) f->third_party_only = true; else f->first_party_only = true; }
+            for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
+                if (strlen(types[i].name) == n && strncmp(o, types[i].name, n) == 0) {
+                    if (negated) except |= types[i].type; else only |= types[i].type;
+                }
+            o = next;
+        }
+        f->resource_types = (only ? only : (uint32_t)EB_TB_RES_ALL) & ~except;
         /* Domain filter: domain=example.com|~other.com */
         const char *dom = strstr(opts, "domain=");
         if (dom) {
