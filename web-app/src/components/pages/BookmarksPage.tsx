@@ -16,13 +16,16 @@ export default function BookmarksPage() {
   const [editUrl, setEditUrl] = useState('');
 
   useEffect(() => {
+    let current = true;
     const loadBookmarks = async () => {
       setLoading(true);
       const data = query ? await bookmarkDB.search(query) : await bookmarkDB.getAll();
+      if (!current) return;
       setBookmarks(data);
       setLoading(false);
     };
     loadBookmarks();
+    return () => { current = false; };
   }, [query]);
 
   const handleDelete = async (id: number) => {
