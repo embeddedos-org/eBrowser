@@ -5,6 +5,30 @@
 #include <string.h>
 #include <ctype.h>
 #include <time.h>
+#include <stdio.h>
+
+/* Seconds since 1970 for "Wdy, DD Mon YYYY HH:MM:SS GMT" (also with dashes in
+ * the date), or 0 when the text is not such a date. */
+static int64_t cookie_parse_date(const char *s) {
+    static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    int d, y, hh, mm, ss, mon = 0;
+    char m[4] = {0};
+    const char *comma = strchr(s, ',');
+    const char *semi = strchr(s, ';');
+    if (!comma || (semi && comma > semi)) return 0;
+    if (sscanf(comma + 1, " %2d%*1[- ]%3[A-Za-z]%*1[- ]%4d %2d:%2d:%2d", &d, m, &y, &hh, &mm, &ss) != 6) return 0;
+    for (int i = 0; i < 12; i++) if (strncasecmp(m, months + i * 3, 3) == 0) mon = i + 1;
+    if (y < 70) y += 2000; else if (y < 100) y += 1900;
+    if (!mon || y < 1601 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59 || ss < 0 || ss > 60) return 0;
+    /* Days since the epoch in the proleptic Gregorian calendar; March-based
+     * years keep the leap day last. */
+    int64_t yy = mon <= 2 ? y - 1 : y;
+    int64_t era = yy / 400, yoe = yy - era * 400;
+    int64_t doy = (153 * (mon + (mon > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int64_t days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+    int64_t t = days * 86400 + hh * 3600 + mm * 60 + ss;
+    return t > 0 ? t : 1; /* 0 in eb_cookie_t.expires means "session cookie" */
+}
 
 void eb_cookie_jar_init(eb_cookie_jar_t *jar) { if (jar) memset(jar, 0, sizeof(eb_cookie_jar_t)); }
 
@@ -24,17 +48,20 @@ bool eb_cookie_jar_parse_set_cookie(eb_cookie_jar_t *jar, const char *header, co
     if (vlen >= EB_COOKIE_MAX_VALUE) vlen = EB_COOKIE_MAX_VALUE - 1;
     strncpy(c.value, p, vlen);
     if (semi) p = semi + 1; else p += vlen;
+    int64_t expires_attr = 0;
     while (*p) {
         while (*p && (isspace((unsigned char)*p) || *p == ';')) p++;
         if (!*p) break;
         if (strncasecmp(p, "Secure", 6) == 0) { c.secure = true; p += 6; }
         else if (strncasecmp(p, "HttpOnly", 8) == 0) { c.http_only = true; p += 8; }
+        else if (strncasecmp(p, "Expires=", 8) == 0) { expires_attr = cookie_parse_date(p + 8); while (*p && *p != ';') p++; }
         else if (strncasecmp(p, "Path=", 5) == 0) { p += 5; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l >= EB_COOKIE_MAX_PATH) l = EB_COOKIE_MAX_PATH-1; memset(c.path,0,sizeof(c.path)); strncpy(c.path, p, l); p += l; }
         else if (strncasecmp(p, "Domain=", 7) == 0) { p += 7; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l >= EB_COOKIE_MAX_DOMAIN) l = EB_COOKIE_MAX_DOMAIN-1; memset(c.domain,0,sizeof(c.domain)); strncpy(c.domain, p, l); p += l; }
         else if (strncasecmp(p, "Max-Age=", 8) == 0) { p += 8; c.expires = (int64_t)time(NULL) + atoi(p); while (*p && *p != ';') p++; }
         else if (strncasecmp(p, "SameSite=", 9) == 0) { p += 9; const char *e = strchr(p, ';'); size_t l = e ? (size_t)(e-p) : strlen(p); if (l > 15) l = 15; strncpy(c.same_site, p, l); p += l; }
         else { while (*p && *p != ';') p++; }
     }
+    if (c.expires == 0) c.expires = expires_attr; /* Max-Age wins over Expires */
     for (int i = 0; i < jar->count; i++) {
         if (jar->cookies[i].valid && strcmp(jar->cookies[i].name, c.name) == 0 && strcmp(jar->cookies[i].domain, c.domain) == 0) {
             jar->cookies[i] = c; return true;
