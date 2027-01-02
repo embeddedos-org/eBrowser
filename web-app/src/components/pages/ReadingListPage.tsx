@@ -1,26 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, Check, Trash2, Clock, ExternalLink } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { readingListDB, type ReadingListItem } from '@/utils/database';
+import { readingListDB } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
 import { format } from 'date-fns';
 
 export default function ReadingListPage() {
   const store = useBrowserStore();
-  const [items, setItems] = useState<ReadingListItem[]>([]);
+  // Follows the database, so a page saved from a tab's menu shows up at once.
+  const items = useLiveQuery(() => readingListDB.getAll(), [], []);
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
-
-  useEffect(() => { readingListDB.getAll().then(setItems); }, []);
-
-  const handleMarkRead = async (id: number) => {
-    await readingListDB.markRead(id);
-    setItems(prev => prev.map(i => i.id === id ? { ...i, isRead: true, readAt: new Date() } : i));
-  };
-
-  const handleDelete = async (id: number) => {
-    await readingListDB.delete(id);
-    setItems(prev => prev.filter(i => i.id !== id));
-  };
 
   const filtered = items.filter(i => {
     if (filter === 'unread') return !i.isRead;
@@ -70,8 +60,8 @@ export default function ReadingListPage() {
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button onClick={() => { const t = store.getActiveTab(); if (t) store.navigateTo(item.url, t.id); }} className="icon-btn w-7 h-7"><ExternalLink size={12} /></button>
-                  {!item.isRead && <button onClick={() => item.id && handleMarkRead(item.id)} className="icon-btn w-7 h-7 text-green-500"><Check size={12} /></button>}
-                  <button onClick={() => item.id && handleDelete(item.id)} className="icon-btn w-7 h-7 text-red-400"><Trash2 size={12} /></button>
+                  {!item.isRead && <button onClick={() => item.id && readingListDB.markRead(item.id)} className="icon-btn w-7 h-7 text-green-500"><Check size={12} /></button>}
+                  <button onClick={() => item.id && readingListDB.delete(item.id)} className="icon-btn w-7 h-7 text-red-400"><Trash2 size={12} /></button>
                 </div>
               </div>
             </motion.div>
