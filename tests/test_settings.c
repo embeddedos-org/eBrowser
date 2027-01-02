@@ -95,6 +95,22 @@ TEST(test_damaged_entry_is_ignored) {
     ASSERT(!eb_settings_get_string("startup.url", value, sizeof(value)));
 }
 
+/* What a dropped entry held must not get into the setting saved in its place. */
+TEST(test_setting_saved_over_a_damaged_entry_is_kept) {
+    static eb_secure_store_t store;
+    char value[64];
+    ASSERT(eb_store_init(&store, SETTINGS_FILE) == EB_STORE_OK);
+    ASSERT(eb_store_open(&store, "any") == EB_STORE_OK);
+    ASSERT(eb_store_put_string(&store, "startup.url", "x") == EB_STORE_OK);
+    memset(store.entries[0].key, 'k', sizeof(store.entries[0].key));
+    ASSERT(eb_store_save(&store) == EB_STORE_OK);
+    ASSERT(eb_settings_init());
+    ASSERT(eb_settings_set_string("startup.url", "https://example.com"));
+    ASSERT(restart());
+    ASSERT(eb_settings_get_string("startup.url", value, sizeof(value)));
+    ASSERT(strcmp(value, "https://example.com") == 0);
+}
+
 int main(void) {
     /* Keep the test away from the user's own settings, also without CTest. */
     setenv("HOME", SETTINGS_HOME, 1);
@@ -104,6 +120,7 @@ int main(void) {
     RUN(test_settings_can_be_changed_after_a_restart);
     RUN(test_damaged_file_is_ignored);
     RUN(test_damaged_entry_is_ignored);
+    RUN(test_setting_saved_over_a_damaged_entry_is_kept);
     printf("\n%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

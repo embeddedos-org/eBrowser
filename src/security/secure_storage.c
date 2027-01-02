@@ -195,6 +195,8 @@ eb_store_status_t eb_store_load(eb_secure_store_t *store) {
         if (entry->key[EB_STORE_MAX_KEY - 1] || entry->encrypted_len > EB_STORE_MAX_VALUE) break;
         store->entry_count++;
     }
+    memset(&store->entries[store->entry_count], 0,
+           (size_t)(EB_STORE_MAX_ENTRIES - store->entry_count) * sizeof(eb_store_entry_t));
     store->locked = true;
     return EB_STORE_OK;
 }
