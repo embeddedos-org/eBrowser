@@ -116,6 +116,15 @@ TEST(test_cache_reuses_freed_slots) {
     eb_cache_clear(&cache);
 }
 
+TEST(test_cookie_without_a_pair_is_rejected) {
+    static eb_cookie_jar_t jar;
+    eb_cookie_jar_init(&jar);
+    ASSERT(!eb_cookie_jar_parse_set_cookie(&jar, "flag; Path=/", "example.com"));
+    ASSERT(eb_cookie_jar_count(&jar) == 0);
+    ASSERT(eb_cookie_jar_parse_set_cookie(&jar, "a=b=c; Path=/", "example.com"));
+    ASSERT(strcmp(jar.cookies[0].value, "b=c") == 0);
+}
+
 TEST(test_cookies_basic) {
     eb_cookie_jar_t jar;
     eb_cookie_jar_init(&jar);
@@ -232,6 +241,7 @@ int main(void) {
     RUN(test_cookie_jar_reuses_removed_slots);
     RUN(test_cache_basic);
     RUN(test_cache_reuses_freed_slots);
+    RUN(test_cookie_without_a_pair_is_rejected);
     RUN(test_cookies_basic);
     RUN(test_cookies_set);
     RUN(test_logger);
