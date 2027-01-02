@@ -94,7 +94,10 @@ int eb_bm_get_children(const eb_bookmark_mgr_t *bm, int pid, int *res, int max) 
 
 bool eb_bm_add_tag(eb_bookmark_mgr_t *bm, int id, const char *tag) {
     eb_bookmark_t *b = find_bm(bm, id);
-    if (!b || !tag || b->tag_count >= EB_BM_TAG_MAX) return false;
+    if (!b || !tag) return false;
+    for (int i = 0; i < b->tag_count; i++) /* compare what would be stored */
+        if (strncmp(b->tags[i], tag, EB_BM_TAG_LEN-1) == 0) return true;
+    if (b->tag_count >= EB_BM_TAG_MAX) return false;
     strncpy(b->tags[b->tag_count++], tag, EB_BM_TAG_LEN-1); return true;
 }
 
