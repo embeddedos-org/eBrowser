@@ -177,6 +177,16 @@ static void recreate_texture_for_size(int new_w, int new_h) {
     if (s_display) lv_display_set_resolution(s_display, s_w, s_h);
 }
 
+/* SDL reports the pointer in window coordinates. A window above EB_MAX_W x
+ * EB_MAX_H shows the smaller LVGL surface stretched over its whole area, so
+ * the position has to be scaled back to that surface. */
+static void set_mouse_position(int x, int y) {
+    int win_w = 0, win_h = 0;
+    SDL_GetWindowSize(s_window, &win_w, &win_h);
+    s_mouse_x = win_w > 0 ? x * s_w / win_w : x;
+    s_mouse_y = win_h > 0 ? y * s_h / win_h : y;
+}
+
 /* ---------- Phase F: shortcut dispatch ----------
  * Returns 1 if the key combination was consumed by a browser shortcut. */
 static int handle_browser_shortcut(SDL_Keycode k, Uint16 mod) {
@@ -342,8 +352,7 @@ int main(int argc, char *argv[]) {
                     }
                     break;
                 case SDL_MOUSEMOTION:
-                    s_mouse_x = ev.motion.x;
-                    s_mouse_y = ev.motion.y;
+                    set_mouse_position(ev.motion.x, ev.motion.y);
                     break;
                 case SDL_MOUSEBUTTONDOWN:
                     /* Phase H — middle-click closes the active tab. */
@@ -357,8 +366,7 @@ int main(int argc, char *argv[]) {
                         }
                     } else {
                         s_mouse_pressed = 1;
-                        s_mouse_x = ev.button.x;
-                        s_mouse_y = ev.button.y;
+                        set_mouse_position(ev.button.x, ev.button.y);
                     }
                     break;
                 case SDL_MOUSEBUTTONUP:

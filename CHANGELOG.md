@@ -21,6 +21,10 @@
     line can no longer replace a complete record), and out-of-range ids are rejected with
     checked conversions instead of overflowing `next_id`.
 
+- **Desktop: clicks land where the pointer is in windows larger than 1920x1200**
+  - The page is drawn at 1920x1200 at most and stretched to a larger window, but the pointer was
+    not scaled back, so clicks missed the button or link under it.
+
 ## [3.0.1] - 2026-05-16
 
 ### Production Release — Unified EmbeddedOS-org v3.0.1
