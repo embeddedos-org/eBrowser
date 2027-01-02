@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { bookmarkDB, type Bookmark } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
+import { isValidURL, normalizeInput } from '@/utils/url';
 
 export default function BookmarksPage() {
   const { t } = useTranslation();
@@ -51,8 +52,14 @@ export default function BookmarksPage() {
   const handleSaveEdit = async () => {
     if (editingId == null) return;
     const title = editTitle.trim();
-    const url = editUrl.trim();
-    if (!title || !url) return;
+    const typedUrl = editUrl.trim();
+    if (!title || !typedUrl) return;
+    // The empty string stands for text that the address bar would search for
+    const url = isValidURL(typedUrl) && typedUrl.includes('://') ? typedUrl : normalizeInput(typedUrl, () => '');
+    if (!url) {
+      store.addToast({ type: 'error', message: 'This is not a valid address' });
+      return;
+    }
     await bookmarkDB.update(editingId, { title, url });
     setBookmarks(bs => bs.map(bm => (bm.id === editingId ? { ...bm, title, url } : bm)));
     store.addToast({ type: 'success', message: t('bookmarks.bookmarkUpdated') });
