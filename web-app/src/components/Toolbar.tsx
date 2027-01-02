@@ -53,6 +53,8 @@ export default function Toolbar() {
   }, [activeTab, store]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // The key belongs to an input method, for example to confirm a conversion
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter') {
       if (e.nativeEvent.defaultPrevented) return;
       handleNavigate(addressValue);
