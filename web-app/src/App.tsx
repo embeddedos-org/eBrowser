@@ -51,7 +51,7 @@ export default function App() {
   // Prevent default context menu (browser handles it)
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    if (!target.closest('[data-allow-context-menu]')) {
+    if (!target.closest('input, textarea, [data-allow-context-menu]')) {
       e.preventDefault();
     }
   }, []);
