@@ -48,6 +48,11 @@ export default function App() {
     document.documentElement.style.fontSize = fontSizeMap[settings.fontSize] || '14px';
   }, [settings.fontSize]);
 
+  // Apply spell check; text fields inherit it from the document
+  useEffect(() => {
+    document.documentElement.setAttribute('spellcheck', String(settings.enableSpellCheck));
+  }, [settings.enableSpellCheck]);
+
   // Prevent default context menu (browser handles it)
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
