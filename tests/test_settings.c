@@ -82,17 +82,25 @@ TEST(test_damaged_file_is_ignored) {
     }
 }
 
-/* An entry longer than the store can hold is dropped with all that follow. */
+/* An entry longer than the store can hold is dropped with all that follow. The
+ * entry before it is kept. */
 TEST(test_damaged_entry_is_ignored) {
     static eb_secure_store_t store;
     char value[64];
+    ASSERT(first_start());
+    ASSERT(eb_settings_set_string("startup.url", "https://example.com"));
+    eb_settings_deinit();
     ASSERT(eb_store_init(&store, SETTINGS_FILE) == EB_STORE_OK);
-    ASSERT(eb_store_open(&store, "any") == EB_STORE_OK);
-    ASSERT(eb_store_put_string(&store, "startup.url", "x") == EB_STORE_OK);
-    store.entries[0].encrypted_len = (size_t)1 << 30;
+    ASSERT(eb_store_load(&store) == EB_STORE_OK);
+    store.entries[1] = store.entries[0];
+    strcpy(store.entries[1].key, "appearance.theme");
+    store.entries[1].encrypted_len = (size_t)1 << 30;
+    store.entry_count = 2;
     ASSERT(eb_store_save(&store) == EB_STORE_OK);
     ASSERT(eb_settings_init());
-    ASSERT(!eb_settings_get_string("startup.url", value, sizeof(value)));
+    ASSERT(!eb_settings_get_string("appearance.theme", value, sizeof(value)));
+    ASSERT(eb_settings_get_string("startup.url", value, sizeof(value)));
+    ASSERT(strcmp(value, "https://example.com") == 0);
 }
 
 /* What a dropped entry held must not get into the setting saved in its place. */
