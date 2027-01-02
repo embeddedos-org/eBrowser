@@ -22,6 +22,7 @@ static eb_layout_box_t *build_tree(eb_layout_context_t *ctx, eb_dom_node_t *node
                                      const eb_computed_style_t *parent_style) {
     if (!node) return NULL;
     if (node->type == EB_NODE_COMMENT) return NULL;
+    if (node->type == EB_NODE_ELEMENT && eb_dom_get_attribute(node, "hidden")) return NULL;
     eb_layout_box_t *box = alloc_box(ctx);
     if (!box) return NULL;
     box->node = node;
