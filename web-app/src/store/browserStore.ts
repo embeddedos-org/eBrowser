@@ -325,6 +325,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
         tab.isLoading = true;
         tab.canGoBack = tab.historyIndex > 0;
         tab.canGoForward = false;
+        tab.readingMode = false;
         tab.securityLevel = url.startsWith('https://') ? 'secure' : url.startsWith('http://') ? 'warning' : 'local';
       }),
 
@@ -337,6 +338,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
         tab.displayUrl = tab.url;
         tab.canGoBack = tab.historyIndex > 0;
         tab.canGoForward = true;
+        tab.readingMode = false;
         tab.status = 'loading';
         tab.isLoading = true;
       }),
@@ -350,6 +352,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
         tab.displayUrl = tab.url;
         tab.canGoBack = true;
         tab.canGoForward = tab.historyIndex < tab.history.length - 1;
+        tab.readingMode = false;
         tab.status = 'loading';
         tab.isLoading = true;
       }),
@@ -357,7 +360,7 @@ export const useBrowserStore = create<BrowserState & BrowserActions>()(
       reload: (tabId) => set(state => {
         const id = tabId ?? state.activeTabId;
         const tab = state.tabs.find(t => t.id === id);
-        if (tab) { tab.status = 'loading'; tab.isLoading = true; }
+        if (tab) { tab.status = 'loading'; tab.isLoading = true; tab.readingMode = false; }
       }),
 
       pinTab: (id) => set(state => {
