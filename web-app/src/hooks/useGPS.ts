@@ -5,7 +5,10 @@ export function useGPS() {
   const { settings, setGpsLocation } = useBrowserStore();
 
   useEffect(() => {
-    if (!settings.enableGeolocation) return;
+    if (!settings.enableGeolocation) {
+      setGpsLocation(undefined);
+      return;
+    }
     if (!('geolocation' in navigator)) return;
 
     const success = (position: GeolocationPosition) => {

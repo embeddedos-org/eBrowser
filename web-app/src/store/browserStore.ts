@@ -525,7 +525,7 @@ export interface BrowserActions {
   setCommandQuery: (q: string) => void;
   addToast: (toast: Omit<Toast, 'id'>) => void;
   removeToast: (id: string) => void;
-  setGpsLocation: (coords: GeolocationCoordinates) => void;
+  setGpsLocation: (coords: GeolocationCoordinates | undefined) => void;
   setNetworkStatus: (status: BrowserState['networkStatus']) => void;
   toggleZenMode: () => void;
   addPinnedSite: (site: PinnedSite) => void;
