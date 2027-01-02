@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Key, Eye, EyeOff, Trash2, Copy, Search, Shield, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { passwordDB, type PasswordEntry } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
+import { useBrowsingDataCleared } from '@/utils/browsingData';
 import { format } from 'date-fns';
 
 export default function PasswordsPage() {
@@ -18,6 +19,8 @@ export default function PasswordsPage() {
       passwordDB.getAll().then(setPasswords);
     }
   }, [masterUnlocked]);
+
+  useBrowsingDataCleared('Passwords', useCallback(() => setPasswords([]), []));
 
   const handleUnlock = () => {
     // In production, this would verify against a stored hash

@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Clock, Search, Trash2, ExternalLink, X, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { historyDB, type HistoryEntry } from '@/utils/database';
 import { useBrowserStore } from '@/store/browserStore';
+import { clearBrowsingData, useBrowsingDataCleared } from '@/utils/browsingData';
 import { format, isToday, isYesterday, isThisWeek } from 'date-fns';
 
 export default function HistoryPage() {
@@ -23,6 +24,8 @@ export default function HistoryPage() {
     loadHistory();
   }, [query]);
 
+  useBrowsingDataCleared('History', useCallback(() => setHistory([]), []));
+
   const handleDelete = async (id: number) => {
     await historyDB.deleteEntry(id);
     setHistory(h => h.filter(e => e.id !== id));
@@ -30,8 +33,8 @@ export default function HistoryPage() {
 
   const handleClearAll = async () => {
     if (confirm('Clear all browsing history?')) {
-      await historyDB.clear();
-      setHistory([]);
+      const result = await clearBrowsingData(['History']);
+      if (result.type === 'error') store.addToast(result);
     }
   };
 

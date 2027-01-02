@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { X, Star, Clock, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBrowserStore } from '@/store/browserStore';
 import { historyDB, bookmarkDB, type HistoryEntry, type Bookmark } from '@/utils/database';
+import { useBrowsingDataCleared } from '@/utils/browsingData';
 
 export default function Sidebar() {
   const { t } = useTranslation();
@@ -15,6 +16,8 @@ export default function Sidebar() {
     if (sidebarPanel === 'history') historyDB.getRecent(50).then(setHistory);
     if (sidebarPanel === 'bookmarks') bookmarkDB.getAll().then(setBookmarks);
   }, [sidebarPanel]);
+
+  useBrowsingDataCleared('History', useCallback(() => setHistory([]), []));
 
   if (!sidebarPanel) return null;
 

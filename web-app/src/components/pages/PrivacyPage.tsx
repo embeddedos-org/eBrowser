@@ -3,10 +3,16 @@ import { Shield, ShieldCheck, ShieldAlert, Eye, EyeOff, Lock, Globe, Fingerprint
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useBrowserStore } from '@/store/browserStore';
+import { BROWSING_DATA, NOT_CLEARED, clearBrowsingData, listBrowsingData, type BrowsingData } from '@/utils/browsingData';
 
 export default function PrivacyPage() {
   const { t } = useTranslation();
   const { settings, updateSettings, addToast } = useBrowserStore();
+
+  const handleClear = async (kinds: BrowsingData[]) => {
+    if (!confirm(`Clear ${listBrowsingData(kinds).toLowerCase()}? This cannot be undone.`)) return;
+    addToast(await clearBrowsingData(kinds));
+  };
 
   const privacyScore = [
     settings.blockTrackers,
@@ -114,10 +120,10 @@ export default function PrivacyPage() {
           Clear Browsing Data
         </h2>
         <div className="grid grid-cols-2 gap-2">
-          {['History', 'Cookies', 'Cache', 'Passwords', 'Form Data', 'Site Data'].map(item => (
+          {BROWSING_DATA.map(item => (
             <button
               key={item}
-              onClick={() => addToast({ type: 'success', message: `${item} cleared` })}
+              onClick={() => handleClear([item])}
               className="btn-secondary text-sm justify-start gap-2"
             >
               <Trash2 size={12} />
@@ -126,12 +132,13 @@ export default function PrivacyPage() {
           ))}
         </div>
         <button
-          onClick={() => addToast({ type: 'success', message: 'All browsing data cleared' })}
+          onClick={() => handleClear(BROWSING_DATA)}
           className="btn-danger w-full mt-3 gap-2"
         >
           <Trash2 size={14} />
           Clear All Browsing Data
         </button>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">{NOT_CLEARED}</p>
       </div>
     </div>
   );

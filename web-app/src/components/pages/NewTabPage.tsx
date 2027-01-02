@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Search, Plus, X, Settings, MapPin, Wifi, WifiOff, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -6,6 +6,7 @@ import { useBrowserStore } from '@/store/browserStore';
 import { normalizeInput } from '@/utils/url';
 import { historyDB } from '@/utils/database';
 import type { HistoryEntry } from '@/utils/database';
+import { useBrowsingDataCleared } from '@/utils/browsingData';
 
 export default function NewTabPage() {
   const { t } = useTranslation();
@@ -34,6 +35,8 @@ export default function NewTabPage() {
   useEffect(() => {
     historyDB.getRecent(8).then(setRecentHistory);
   }, []);
+
+  useBrowsingDataCleared('History', useCallback(() => setRecentHistory([]), []));
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
