@@ -97,6 +97,15 @@ TEST(test_svg_parse_path_basic) {
     ASSERT(svg.shapes[0].data.path.points[0].y == 20);
 }
 
+TEST(test_svg_rect_with_one_radius) {
+    const char *s = "<svg><rect width=\"50\" rx=\"8\"/><rect width=\"50\" ry=\"6\"/><rect width=\"50\" rx=\"1\" ry=\"2\"/><rect width=\"50\"/></svg>";
+    static const int want[][2] = {{8, 8}, {6, 6}, {1, 2}, {0, 0}};
+    eb_svg_element_t svg;
+    ASSERT(eb_svg_parse(&svg, s, strlen(s)));
+    ASSERT(svg.shape_count == 4);
+    for (int i = 0; i < 4; i++) ASSERT(svg.shapes[i].data.rect.rx == want[i][0] && svg.shapes[i].data.rect.ry == want[i][1]);
+}
+
 TEST(test_svg_parse_viewbox) {
     const char *s = "<svg viewBox=\"0 0 200 100\" width=\"400\" height=\"200\"><rect x=\"0\" y=\"0\" width=\"200\" height=\"100\"/></svg>";
     eb_svg_element_t svg;
@@ -181,6 +190,7 @@ int main(void) {
     RUN(test_svg_parse_null);
     RUN(test_svg_comment_is_skipped);
     RUN(test_svg_parse_rect);
+    RUN(test_svg_rect_with_one_radius);
     RUN(test_svg_parse_circle);
     RUN(test_svg_parse_ellipse);
     RUN(test_svg_parse_line);
